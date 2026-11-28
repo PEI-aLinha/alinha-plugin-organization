@@ -2,7 +2,6 @@ package pt.alinha.organization.internal
 
 import org.slf4j.LoggerFactory
 import org.springframework.context.ApplicationEventPublisher
-import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 import pt.alinha.core.audit.AuditTrail
@@ -32,8 +31,6 @@ private const val MAX_TYPE_LABEL = 60
 private const val MAX_TITLE = 200
 private const val MAX_LINK = 300
 private const val MAX_ASSIGNEE = 255
-/** Namespace of the per-work advisory lock key, so it cannot collide with other advisory locks. */
-private const val ASSIGN_LOCK = "organization.task-assign"
 
 /**
  * [TaskApi] for other plugins and the "my tasks" list (organization#7). The audit details hold ids and the
@@ -46,7 +43,6 @@ class TaskService(
     private val events: ApplicationEventPublisher,
     private val tenants: TenantContext,
     private val correlation: CorrelationContext,
-    private val jdbc: JdbcTemplate,
 ) : TaskApi {
 
     private val log = LoggerFactory.getLogger(javaClass)
@@ -55,14 +51,22 @@ class TaskService(
     override fun assign(assignment: TaskAssignment): TaskView {
         val valid = validated(assignment)
         val now = Instant.now()
-        lockWork(valid.type, valid.reference)
         val existing = tasks.findByTypeAndReference(valid.type, valid.reference)
-        val previousAssignee = existing?.assignee
-        val (task, change) = if (existing == null) {
-            val created = TaskEntity(UUID.randomUUID(), valid.type, valid.reference, valid.typeLabel, valid.title, valid.link, valid.assigneeId, valid.dueDate, now)
-            tasks.save(created) to TaskEntity.Change.ASSIGNMENT
+        // Find-then-save is not atomic: two first assignments of the same work would both find nothing, and the second
+        // insert would break `task_work_uq` (a 500 where the API promises "assigning again reassigns"). The insert
+        // skips a row that is already there (it waits for a concurrent one to commit), and the loser reassigns it.
+        val created = existing == null && tasks.insertIfAbsent(
+            UUID.randomUUID(), tenants.current().value, valid.type, valid.reference, valid.typeLabel, valid.title,
+            valid.link, valid.assigneeId, valid.dueDate, TaskStatus.OPEN, now,
+        ) == 1
+        val task = existing ?: checkNotNull(tasks.findByTypeAndReference(valid.type, valid.reference)) {
+            "The task for ${valid.type} ${valid.reference} was neither inserted nor found"
+        }
+        val previousAssignee = existing?.assignee ?: task.assignee.takeUnless { created }
+        val change = if (created) {
+            TaskEntity.Change.ASSIGNMENT
         } else {
-            existing to existing.reassign(valid.typeLabel, valid.title, valid.link, valid.assigneeId, valid.dueDate, now)
+            task.reassign(valid.typeLabel, valid.title, valid.link, valid.assigneeId, valid.dueDate, now)
         }
         if (change == TaskEntity.Change.NONE) return task.toView()
         audit.record(
@@ -115,17 +119,6 @@ class TaskService(
                 .thenBy(nullsLast()) { if (it.status == TaskStatus.OPEN) it.dueDate else null }
                 .thenByDescending { it.completedAt ?: it.assignedAt },
         )
-
-    /**
-     * Find-then-insert is not atomic: two first assignments of the same work would both find nothing, and the second
-     * insert would break `task_work_uq` (a 500 where the API promises "assigning again reassigns"). A lock held until
-     * this transaction ends makes the second wait, then find the first one's task. In READ COMMITTED the lookup after
-     * the lock sees the row the first transaction committed.
-     */
-    private fun lockWork(type: String, reference: String) {
-        jdbc.query("select pg_advisory_xact_lock(hashtextextended(?, 0))", { _ -> },
-            "$ASSIGN_LOCK:${tenants.current().value}:$type:$reference")
-    }
 
     private fun validated(a: TaskAssignment): TaskAssignment {
         val type = a.type.trim()
