@@ -18,7 +18,10 @@ import pt.alinha.organization.internal.domain.ContactsInput
 import pt.alinha.organization.internal.domain.OrganizationProfileInput
 import pt.alinha.organization.internal.domain.PermanentContactInput
 
-/** Body of `PUT /profile`: the organization data plus the version the form was loaded with. */
+/**
+ * Body of `PUT /profile`: the whole organization data plus the version the form was loaded with. It replaces the
+ * stored data, so an optional field left out (such as [domain]) is cleared, not kept.
+ */
 data class OrganizationProfileUpdate(
     val version: Long? = null,
     val name: String? = null,
@@ -32,9 +35,10 @@ data class OrganizationProfileUpdate(
     val address: AddressInput? = null,
     val contacts: ContactsInput? = null,
     val permanentContact: PermanentContactInput? = null,
+    val domain: String? = null,
 ) {
     fun toInput() = OrganizationProfileInput(
-        name, nif, cae, sector, subsector, services, employees, turnover, address, contacts, permanentContact,
+        name, nif, cae, sector, subsector, services, employees, turnover, address, contacts, permanentContact, domain,
     )
 }
 

@@ -59,6 +59,9 @@ class OrganizationProfileEntity(
     @Column(name = "permanent_contact_phone")
     var permanentContactPhone: String = profile.permanentContact.phone
         protected set
+    @Column(name = "domain")
+    var domain: String? = profile.domain
+        protected set
     @Column(name = "updated_at", nullable = false)
     var updatedAt: Instant = registeredAt
         protected set
@@ -75,11 +78,14 @@ class OrganizationProfileEntity(
         address = Address(street, postalCode, city),
         contacts = Contacts(phone, email),
         permanentContact = PermanentContact(permanentContactName, permanentContactPhone),
+        domain = domain,
     )
 
     /**
-     * Applies [profile] and returns the names of the fields that changed (for the audit trail, no values). The NIF
-     * never changes: the service refuses a different one before calling this.
+     * Replaces the stored data with [profile] and returns the names of the fields that changed (for the audit trail,
+     * no values). Every field is replaced, so an optional field that is null in [profile] is cleared: a `PUT` without
+     * `domain` removes the stored domain (see the OpenAPI contract). The NIF never changes: the service refuses a
+     * different one before calling this.
      */
     fun update(profile: OrganizationProfile, at: Instant): List<String> {
         val before = toProfile()
@@ -94,6 +100,7 @@ class OrganizationProfileEntity(
             "address".takeIf { before.address != profile.address },
             "contacts".takeIf { before.contacts != profile.contacts },
             "permanentContact".takeIf { before.permanentContact != profile.permanentContact },
+            "domain".takeIf { before.domain != profile.domain },
         )
         if (changed.isEmpty()) return changed
         name = profile.name
@@ -110,6 +117,7 @@ class OrganizationProfileEntity(
         email = profile.contacts.email
         permanentContactName = profile.permanentContact.name
         permanentContactPhone = profile.permanentContact.phone
+        domain = profile.domain
         updatedAt = at
         return changed
     }

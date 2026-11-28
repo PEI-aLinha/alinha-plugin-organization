@@ -60,8 +60,8 @@ class OrganizationService(
     override fun currentProfile(): OrganizationProfileView? = profiles.findFirstBy()?.toView()
 
     /**
-     * Updates the current tenant's organization. [version] must match, so a stale form cannot overwrite changes.
-     * The NIF cannot change.
+     * Replaces the current tenant's organization data with [input]: an optional field left out is cleared. [version]
+     * must match, so a stale form cannot overwrite changes. The NIF cannot change.
      */
     @Transactional
     fun update(input: OrganizationProfileInput, version: Long?): OrganizationProfileView {
@@ -129,6 +129,7 @@ internal fun OrganizationProfileEntity.toView() = OrganizationProfileView(
     address = AddressView(street, postalCode, city),
     contacts = ContactsView(phone, email),
     permanentContact = PermanentContactView(permanentContactName, permanentContactPhone),
+    domain = domain,
     registeredAt = registeredAt,
     updatedAt = updatedAt,
 )
