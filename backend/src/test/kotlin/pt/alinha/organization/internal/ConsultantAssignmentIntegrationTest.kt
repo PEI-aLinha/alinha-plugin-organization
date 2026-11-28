@@ -125,17 +125,42 @@ class ConsultantAssignmentIntegrationTest {
     }
 
     @Test
-    fun `nothing is published when the organization already had a consultant or none exists`() {
-        assignment.answer = { AssignedConsultant("consultant-sub", newlyAssigned = false) }
-        val (first, _) = register()
-        listenerFinished(1) // the first listener must read its answer before the next one is set
+    fun `nothing is published when no consultant exists`() {
         assignment.answer = { null }
-        val (second, _) = register()
-        listenerFinished(2)
+        val (tenant, _) = register()
+        listenerFinished(1)
 
-        // Each registration asks under its own tenant.
-        assertThat(assignment.calls.map { it.tenant.value }).containsExactly(first, second)
+        assertThat(assignment.calls.map { it.tenant.value }).containsExactly(tenant)
         assertThat(published.events).isEmpty()
+    }
+
+    @Test
+    fun `a consultant assigned by an earlier run that never published is still announced`() {
+        // The core reports "not new": an earlier run wrote the assignment, then failed before publishing.
+        assignment.answer = { AssignedConsultant("consultant-sub", newlyAssigned = false) }
+        val (tenant, _) = register()
+        listenerFinished(1)
+
+        assertThat(published.events.single().tenantId.value).isEqualTo(tenant)
+    }
+
+    @Test
+    fun `a resubmission after every attempt failed announces the consultant, and a later one does not again`() {
+        assignment.answer = { error("commit failed") }
+        val (tenant, _) = register()
+        listenerFinished(1)
+        assertThat(published.events).isEmpty()
+        val organizationId = jdbc.queryForObject(
+            "select id from organization.organization_profile where tenant_id = ?", UUID::class.java, tenant,
+        )!!
+        assignment.answer = { AssignedConsultant("consultant-sub", newlyAssigned = false) }
+        val listener = ConsultantAssignmentListener(tenants, tx, assignment, publisher, correlation, jdbc, Duration.ofMillis(1))
+        val resubmit = { CompletableFuture.runAsync { listener.on(OrganizationRegistered(TenantId(tenant), UUID.randomUUID(), organizationId)) }.join() }
+
+        resubmit()
+        resubmit()
+
+        assertThat(published.events).singleElement().satisfies({ assertThat(it.consultantId).isEqualTo("consultant-sub") })
     }
 
     @Test
@@ -205,7 +230,7 @@ class ConsultantAssignmentIntegrationTest {
 
         // Called without the @Async proxy, to see what the event publication registry would see. On another thread:
         // MockMvc leaves its request bound to this one, and runAs refuses to run inside a request.
-        val listener = ConsultantAssignmentListener(tenants, tx, assignment, publisher, correlation, Duration.ofMillis(1))
+        val listener = ConsultantAssignmentListener(tenants, tx, assignment, publisher, correlation, jdbc, Duration.ofMillis(1))
         val run = CompletableFuture.runAsync {
             listener.on(OrganizationRegistered(TenantId(tenant), UUID.randomUUID(), organizationId))
         }

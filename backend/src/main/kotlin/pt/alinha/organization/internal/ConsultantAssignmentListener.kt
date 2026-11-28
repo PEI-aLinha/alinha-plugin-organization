@@ -5,6 +5,7 @@ import org.springframework.beans.factory.annotation.Value
 import org.springframework.context.ApplicationEventPublisher
 import org.springframework.core.retry.RetryPolicy
 import org.springframework.core.retry.RetryTemplate
+import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.scheduling.annotation.Async
 import org.springframework.stereotype.Component
 import org.springframework.transaction.event.TransactionalEventListener
@@ -26,11 +27,10 @@ import java.time.Duration
  * The core's assignment is idempotent, so each retry is safe.
  *
  * A failed attempt may still have written the assignment to the identity provider (the core writes it there before
- * its own row, and only the row rolls back); the retry then gets it back as not new. So after a failed attempt
- * `ConsultantAssigned` is published for any consultant (at least once; its listeners are idempotent anyway,
- * docs/events.md). This covers the retries of one run only: if every attempt fails after such a write, a later
- * resubmission of the publication finds the consultant already assigned and publishes nothing, so the "new client"
- * notice is not sent for that organization.
+ * its own row, and only the row rolls back); a retry, or a later resubmission of the publication, then gets it back
+ * as not new. So the core's `newlyAssigned` does not decide whether to publish: `organization.consultant_notice`
+ * does. `ConsultantAssigned` is published once per organization, in the same transaction as the row that records
+ * it, whichever run or attempt first sees a consultant.
  *
  * The attempts hold one thread of the shared `@Async` executor for up to about 13 seconds plus each attempt's own
  * bounded wait. Registrations are rare and rate limited, and the executor queues work rather than dropping it.
@@ -46,6 +46,7 @@ class ConsultantAssignmentListener(
     private val assignment: ConsultantAssignment,
     private val events: ApplicationEventPublisher,
     private val correlation: CorrelationContext,
+    private val jdbc: JdbcTemplate,
     @Value("\${alinha.organization.consultant-assignment.retry-delay:1s}") retryDelay: Duration,
 ) {
     private val log = LoggerFactory.getLogger(javaClass)
@@ -58,8 +59,7 @@ class ConsultantAssignmentListener(
     fun on(event: OrganizationRegistered) {
         try {
             tenants.runAs(event) {
-                var attempts = 0
-                retry.invoke(Runnable { assignOnce(event, afterFailure = attempts++ > 0) })
+                retry.invoke(Runnable { assignOnce(event) })
             }
         } catch (e: Exception) {
             log.error("Could not assign a consultant to organization {} after {} attempts", event.organizationId, RETRIES + 1, e)
@@ -67,17 +67,27 @@ class ConsultantAssignmentListener(
         }
     }
 
-    /** One attempt, in its own transaction. [afterFailure]: an earlier attempt failed, maybe after assigning. */
-    private fun assignOnce(event: OrganizationRegistered, afterFailure: Boolean) {
+    /** One attempt, in its own transaction: the notice row and the publication commit or roll back together. */
+    private fun assignOnce(event: OrganizationRegistered) {
         tx.executeWithoutResult {
             val consultant = assignment.assignConsultant()
-            if (consultant != null && (consultant.newlyAssigned || afterFailure)) {
+            if (consultant != null && firstNotice(consultant.subject)) {
                 events.publishEvent(
                     ConsultantAssigned(event.tenantId, correlation.current(), event.organizationId, consultant.subject),
                 )
             }
         }
     }
+
+    /** Records the notice for the current tenant; false when it was already published. */
+    private fun firstNotice(consultant: String): Boolean =
+        jdbc.update(
+            """
+            insert into organization.consultant_notice (tenant_id, consultant, published_at) values (?, ?, now())
+            on conflict (tenant_id) do nothing
+            """.trimIndent(),
+            tenants.current().value, consultant,
+        ) == 1
 
     private companion object {
         const val RETRIES = 3L
