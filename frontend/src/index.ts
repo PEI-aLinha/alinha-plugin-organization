@@ -27,13 +27,13 @@ export default definePlugin({
     client: [
       { path: 'organization', handle: { title: 'Organização' }, Component: OrganizationPage },
       { path: 'organization/scope', handle: { title: 'Âmbito regulatório' }, Component: ScopePage },
-      { path: 'tasks', handle: { title: 'As minhas tarefas' }, Component: TasksPage },
+      { path: 'tasks', handle: { title: 'As minhas tarefas', resource: 'task' }, Component: TasksPage },
       { path: 'team', handle: { title: 'Equipa', resource: 'member' }, Component: TeamPage },
     ],
   },
   nav: [
     { label: 'Organização', path: 'organization', area: 'client', icon: Building2, order: 20 },
-    { label: 'As minhas tarefas', path: 'tasks', area: 'client', icon: ListTodo, order: 15 },
+    { label: 'As minhas tarefas', path: 'tasks', area: 'client', icon: ListTodo, resource: 'task', order: 15 },
     { label: 'Equipa', path: 'team', area: 'client', icon: Users, resource: 'member', order: 25 },
   ],
 })
