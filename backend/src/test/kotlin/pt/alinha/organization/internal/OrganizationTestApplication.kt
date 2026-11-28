@@ -48,6 +48,7 @@ import pt.alinha.organization.internal.web.MembersController
 import pt.alinha.organization.internal.web.OrganizationController
 import pt.alinha.organization.internal.web.OrganizationProblems
 import pt.alinha.organization.internal.web.ScopeController
+import pt.alinha.organization.internal.web.TaskController
 import pt.alinha.pluginapi.TenantId
 import java.util.Collections
 import java.util.concurrent.atomic.AtomicInteger
@@ -166,6 +167,7 @@ class ConsultantAssignedCollector {
     HibernateTenantResolver::class, CorrelationIdFilter::class, ScopedCorrelationContext::class, TenantProvisioner::class, RegistrationRateLimiter::class, AuditActor::class, JpaAuditTrail::class,
     OrganizationPlugin::class, OrganizationService::class, OrganizationController::class, OrganizationProblems::class,
     ApplicabilityRules::class, ScopeService::class, ScopeController::class,
+    TaskService::class, TaskController::class,
     AsyncListenersConfig::class, ConsultantAssignmentListener::class,
     TenantMembershipService::class, MembersService::class, MembersController::class,
 )
