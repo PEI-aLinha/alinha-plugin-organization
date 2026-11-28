@@ -15,6 +15,10 @@ class DomainNameTest {
         "https://www.empresa.pt/, empresa.pt",
         "http://empresa.pt:8080/contactos?x=1#topo, empresa.pt",
         "empresa.pt., empresa.pt",
+        "www.www.empresa.pt, empresa.pt",
+        "empresa.pt.:80, empresa.pt",
+        "empresa.pt:65535, empresa.pt",
+        "empresa.pt\\contactos, empresa.pt",
         "loja.empresa.com.pt, loja.empresa.com.pt",
         "empresa.com.pt, empresa.com.pt",
         "camara.gov.pt, camara.gov.pt",
@@ -31,6 +35,7 @@ class DomainNameTest {
             "", "empresa", "192.168.1.10", "https://10.0.0.1/", "[::1]", "http://[2001:db8::1]/", "geral@empresa.pt",
             "https://user@empresa.pt", "*.empresa.pt", "-empresa.pt", "empresa-.pt", "emp resa.pt", "empresa..pt",
             "empresa.p", "empresa.123", "empresa_ok.pt", "empresa.pt\nx", "com.pt", "www.gov.pt", "https://co.uk/",
+            "empresa.pt:65536", "empresa.pt:99999", "empresa.pt:80.",
         ],
     )
     fun `anything that is not a domain is malformed`(typed: String) {

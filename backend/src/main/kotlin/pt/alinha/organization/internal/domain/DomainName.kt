@@ -6,7 +6,8 @@ import java.text.Normalizer
 /**
  * The organization's own internet domain (website and email), e.g. `empresa.pt`.
  *
- * What people type is often a web address, so the scheme, `www.`, port, path and trailing dot are dropped. The
+ * What people type is often a web address, so the scheme, any `www.` prefixes, port, path and trailing dot are
+ * dropped. The
  * result is lower case, internationalized names in ASCII form (`xn--...`), letters, digits and hyphens only, at
  * least two labels and a real top-level domain (so never an IP address). The external-surface provider checks this
  * domain from the internet, so shared domains that belong to someone else are refused, and so are names that
@@ -33,7 +34,8 @@ object DomainName {
     }
 
     private val SCHEME = Regex("""^[a-z][a-z0-9+.\-]*://""")
-    private val PORT = Regex(""":\d{1,5}$""")
+    private val PORT = Regex(""":(\d{1,5})$""")
+    private const val MAX_PORT = 65_535
     private val LABEL = Regex("""^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$""")
     private val TOP_LEVEL = Regex("""^(?:[a-z]{2,63}|xn--[a-z0-9-]{1,59})$""")
 
@@ -80,10 +82,15 @@ object DomainName {
         var text = raw.trim().lowercase()
         if (text.isEmpty() || text.any { it.isWhitespace() || it.isISOControl() }) return Result.Malformed
         text = text.replace(SCHEME, "")
-        val end = text.indexOfAny(charArrayOf('/', '?', '#'))
+        // A backslash ends the host as in a browser's address bar (the URL parser reads it as `/`).
+        val end = text.indexOfAny(charArrayOf('/', '\\', '?', '#'))
         if (end >= 0) text = text.substring(0, end)
         if ('@' in text || '[' in text) return Result.Malformed
-        text = text.replace(PORT, "").removeSuffix(".").removePrefix("www.")
+        val port = PORT.find(text)
+        if (port != null && port.groupValues[1].toInt() > MAX_PORT) return Result.Malformed
+        // `empresa.pt.:80` is the fully qualified name with a port; `empresa.pt:80.` is not a host, as in a browser.
+        text = text.removeRange(port?.range ?: IntRange.EMPTY).removeSuffix(".")
+        while (text.startsWith("www.")) text = text.removePrefix("www.")
         val ascii = try {
             IDN.toASCII(text, IDN.USE_STD3_ASCII_RULES).lowercase()
         } catch (_: IllegalArgumentException) {
