@@ -82,8 +82,10 @@ class OrganizationProfileEntity(
     )
 
     /**
-     * Applies [profile] and returns the names of the fields that changed (for the audit trail, no values). The NIF
-     * never changes: the service refuses a different one before calling this.
+     * Replaces the stored data with [profile] and returns the names of the fields that changed (for the audit trail,
+     * no values). Every field is replaced, so an optional field that is null in [profile] is cleared: a `PUT` without
+     * `domain` removes the stored domain (see the OpenAPI contract). The NIF never changes: the service refuses a
+     * different one before calling this.
      */
     fun update(profile: OrganizationProfile, at: Instant): List<String> {
         val before = toProfile()
