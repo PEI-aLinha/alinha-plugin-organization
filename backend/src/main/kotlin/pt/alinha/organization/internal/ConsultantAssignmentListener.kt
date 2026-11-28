@@ -5,7 +5,6 @@ import org.springframework.beans.factory.annotation.Value
 import org.springframework.context.ApplicationEventPublisher
 import org.springframework.core.retry.RetryPolicy
 import org.springframework.core.retry.RetryTemplate
-import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.scheduling.annotation.Async
 import org.springframework.stereotype.Component
 import org.springframework.transaction.event.TransactionalEventListener
@@ -15,7 +14,10 @@ import pt.alinha.core.tenant.CorrelationContext
 import pt.alinha.core.tenant.TenantContext
 import pt.alinha.organization.events.ConsultantAssigned
 import pt.alinha.organization.events.OrganizationRegistered
+import pt.alinha.organization.internal.persistence.ConsultantNoticeRepository
 import java.time.Duration
+import java.time.Instant
+import java.util.UUID
 
 /**
  * Gives every new organization a consultant (FR04, organization#5). The choice (fewest organizations, then the
@@ -46,7 +48,7 @@ class ConsultantAssignmentListener(
     private val assignment: ConsultantAssignment,
     private val events: ApplicationEventPublisher,
     private val correlation: CorrelationContext,
-    private val jdbc: JdbcTemplate,
+    private val notices: ConsultantNoticeRepository,
     @Value("\${alinha.organization.consultant-assignment.retry-delay:1s}") retryDelay: Duration,
 ) {
     private val log = LoggerFactory.getLogger(javaClass)
@@ -81,13 +83,7 @@ class ConsultantAssignmentListener(
 
     /** Records the notice for the current tenant; false when it was already published. */
     private fun firstNotice(consultant: String): Boolean =
-        jdbc.update(
-            """
-            insert into organization.consultant_notice (tenant_id, consultant, published_at) values (?, ?, now())
-            on conflict (tenant_id) do nothing
-            """.trimIndent(),
-            tenants.current().value, consultant,
-        ) == 1
+        notices.recordOnce(UUID.randomUUID(), tenants.current().value, consultant, Instant.now()) == 1
 
     private companion object {
         const val RETRIES = 3L

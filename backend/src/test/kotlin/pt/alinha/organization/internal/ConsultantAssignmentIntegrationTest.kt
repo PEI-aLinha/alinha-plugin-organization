@@ -20,6 +20,7 @@ import pt.alinha.core.tenant.AssignedConsultant
 import pt.alinha.core.tenant.CorrelationContext
 import pt.alinha.core.tenant.TenantContext
 import pt.alinha.organization.events.OrganizationRegistered
+import pt.alinha.organization.internal.persistence.ConsultantNoticeRepository
 import pt.alinha.pluginapi.TenantId
 import java.time.Duration
 import java.util.UUID
@@ -53,6 +54,7 @@ class ConsultantAssignmentIntegrationTest {
     @Autowired private lateinit var tx: TransactionTemplate
     @Autowired private lateinit var publisher: ApplicationEventPublisher
     @Autowired private lateinit var correlation: CorrelationContext
+    @Autowired private lateinit var notices: ConsultantNoticeRepository
 
     /** Async tasks finished before this test's registrations (each test waits for its own). */
     private var finishedBefore = 0
@@ -154,7 +156,7 @@ class ConsultantAssignmentIntegrationTest {
             "select id from organization.organization_profile where tenant_id = ?", UUID::class.java, tenant,
         )!!
         assignment.answer = { AssignedConsultant("consultant-sub", newlyAssigned = false) }
-        val listener = ConsultantAssignmentListener(tenants, tx, assignment, publisher, correlation, jdbc, Duration.ofMillis(1))
+        val listener = ConsultantAssignmentListener(tenants, tx, assignment, publisher, correlation, notices, Duration.ofMillis(1))
         val resubmit = { CompletableFuture.runAsync { listener.on(OrganizationRegistered(TenantId(tenant), UUID.randomUUID(), organizationId)) }.join() }
 
         resubmit()
@@ -230,7 +232,7 @@ class ConsultantAssignmentIntegrationTest {
 
         // Called without the @Async proxy, to see what the event publication registry would see. On another thread:
         // MockMvc leaves its request bound to this one, and runAs refuses to run inside a request.
-        val listener = ConsultantAssignmentListener(tenants, tx, assignment, publisher, correlation, jdbc, Duration.ofMillis(1))
+        val listener = ConsultantAssignmentListener(tenants, tx, assignment, publisher, correlation, notices, Duration.ofMillis(1))
         val run = CompletableFuture.runAsync {
             listener.on(OrganizationRegistered(TenantId(tenant), UUID.randomUUID(), organizationId))
         }
