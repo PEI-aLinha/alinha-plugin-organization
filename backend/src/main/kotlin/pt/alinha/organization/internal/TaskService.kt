@@ -2,6 +2,7 @@ package pt.alinha.organization.internal
 
 import org.slf4j.LoggerFactory
 import org.springframework.context.ApplicationEventPublisher
+import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 import pt.alinha.core.audit.AuditTrail
@@ -31,6 +32,8 @@ private const val MAX_TYPE_LABEL = 60
 private const val MAX_TITLE = 200
 private const val MAX_LINK = 300
 private const val MAX_ASSIGNEE = 255
+/** Namespace of the per-work advisory lock key, so it cannot collide with other advisory locks. */
+private const val ASSIGN_LOCK = "organization.task-assign"
 
 /**
  * [TaskApi] for other plugins and the "my tasks" list (organization#7). The audit details hold ids and the
@@ -43,6 +46,7 @@ class TaskService(
     private val events: ApplicationEventPublisher,
     private val tenants: TenantContext,
     private val correlation: CorrelationContext,
+    private val jdbc: JdbcTemplate,
 ) : TaskApi {
 
     private val log = LoggerFactory.getLogger(javaClass)
@@ -51,6 +55,7 @@ class TaskService(
     override fun assign(assignment: TaskAssignment): TaskView {
         val valid = validated(assignment)
         val now = Instant.now()
+        lockWork(valid.type, valid.reference)
         val existing = tasks.findByTypeAndReference(valid.type, valid.reference)
         val previousAssignee = existing?.assignee
         val (task, change) = if (existing == null) {
@@ -110,6 +115,17 @@ class TaskService(
                 .thenBy(nullsLast()) { if (it.status == TaskStatus.OPEN) it.dueDate else null }
                 .thenByDescending { it.completedAt ?: it.assignedAt },
         )
+
+    /**
+     * Find-then-insert is not atomic: two first assignments of the same work would both find nothing, and the second
+     * insert would break `task_work_uq` (a 500 where the API promises "assigning again reassigns"). A lock held until
+     * this transaction ends makes the second wait, then find the first one's task. In READ COMMITTED the lookup after
+     * the lock sees the row the first transaction committed.
+     */
+    private fun lockWork(type: String, reference: String) {
+        jdbc.query("select pg_advisory_xact_lock(hashtextextended(?, 0))", { _ -> },
+            "$ASSIGN_LOCK:${tenants.current().value}:$type:$reference")
+    }
 
     private fun validated(a: TaskAssignment): TaskAssignment {
         val type = a.type.trim()

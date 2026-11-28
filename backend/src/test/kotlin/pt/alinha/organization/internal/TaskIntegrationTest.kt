@@ -172,6 +172,21 @@ class TaskIntegrationTest {
     }
 
     @Test
+    fun `concurrent first assignments of the same work all succeed and create one task`() {
+        val attempts = (1..8).map {
+            CompletableFuture.supplyAsync {
+                tenants.runAs(tenant) { tx.execute { tasks.assign(TaskAssignment(QUESTION, LABEL, "race", "Responder", ana, null, "assessment/a1")) }!! }
+            }
+        }
+
+        val ids = attempts.map { it.join().id }.toSet()
+
+        assertThat(ids).hasSize(1)
+        assertThat(audit(TASK_ASSIGNED)).hasSize(1)
+        assertThat(events.of<TaskAssigned>()).hasSize(1)
+    }
+
+    @Test
     fun `assigning the same work to someone else moves the task, and reopens a done one`() {
         val first = assign("q1")
         asTenant { tasks.complete(QUESTION, "q1") }
