@@ -12,6 +12,9 @@ permissions:      # RBAC resources; role mapping lives in OrganizationPlugin.kt
   - organization:read       # responsible, consultant, analyst
   - organization:edit       # responsible, consultant
   - task:read               # responsible, analyst: their own tasks (organization#7)
+  - member:read             # responsible: the team page (organization#6)
+  - member:manage           # responsible: invite and remove analysts
+  - invitation:accept       # registrant: join the organization that invited them (ADR 0007)
 nav:              # menu entries; GET /api/plugins shows each one only to roles with its permission
   - label: "Organização"
     path: organization
@@ -22,3 +25,7 @@ nav:              # menu entries; GET /api/plugins shows each one only to roles 
     area: client
     resource: task               # checked as task:read
     order: 15
+  - label: "Equipa"
+    path: team
+    area: client
+    resource: member
