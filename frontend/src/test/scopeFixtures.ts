@@ -38,7 +38,6 @@ export const SCOPE_ANSWERED: Scope = {
     size: 'medium',
     nis2Classification: 'important',
     cncsMayQualify: false,
-    indicative: true,
     frameworks: [
       {
         framework: 'nis2-qnrcs',
@@ -97,7 +96,6 @@ export const SCOPE_NOT_COVERED: Scope = {
     size: 'small',
     nis2Classification: 'not-covered',
     cncsMayQualify: false,
-    indicative: true,
     frameworks: [
       {
         framework: 'nis2-qnrcs',
