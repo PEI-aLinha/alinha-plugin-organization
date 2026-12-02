@@ -139,7 +139,16 @@ describe('RegistrationWizard', () => {
     expect(screen.getByRole('heading', { name: 'Registo concluído: Componentes Águeda, Lda.' })).toBeInTheDocument()
     expect(screen.queryByLabelText('Denominação')).not.toBeInTheDocument()
     click('Entrar na organização')
-    expect(host.reauthenticate).toHaveBeenCalledWith('/?to=organization/scope')
+    // It may have answered the scope questions since: its home page, not the questions again.
+    expect(host.reauthenticate).toHaveBeenCalledWith('/')
+  })
+
+  it('opens the home page when the earlier visit did not learn the organization\'s name (409)', () => {
+    markRegistered('u1')
+    const { host } = renderWithHost(<RegistrationWizard />)
+    expect(screen.getByRole('heading', { name: 'A sua organização já está registada' })).toBeInTheDocument()
+    click('Entrar na organização')
+    expect(host.reauthenticate).toHaveBeenCalledWith('/')
   })
 
   it('stays on the step being typed when the URL asks for a later one (#43)', async () => {

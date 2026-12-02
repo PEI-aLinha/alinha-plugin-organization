@@ -23,9 +23,9 @@ export function RegistrationDone({ name, form, onRegisterAgain }: {
   const [failed, setFailed] = useState(false)
   const enter = () => {
     setFailed(false)
-    // A just-registered organization has not answered the scope questions: that is its next step (#35). After a 409
-    // (no name) the organization may be further along, so it opens its home page.
-    reauthenticate(name ? NEXT_STEP : '/').catch(() => setFailed(true))
+    // A just-registered organization (with its `form`) has not answered the scope questions: that is its next step
+    // (#35). Registered on an earlier visit, or found by a 409, it may be further along, so it opens its home page.
+    reauthenticate(form ? NEXT_STEP : '/').catch(() => setFailed(true))
   }
   return (
     <div className="flex flex-col gap-6">
