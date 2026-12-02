@@ -13,6 +13,9 @@ import { STEP_FIELDS } from './steps'
 import { Summary } from './Summary'
 
 const AUTOSAVE_DELAY_MS = 400
+export const REAUTHENTICATE_FAILED = 'Não foi possível entrar na organização. Recarregue a página ou entre de novo.'
+
+const firstIncompleteStep = (form: OrganizationForm): StepId => firstStepWithErrors(validateOrganization(form)) ?? 'summary'
 const GENERIC_ERROR = 'Não foi possível concluir o registo. Verifique a ligação e tente novamente.'
 
 /**
@@ -74,11 +77,17 @@ function AccountRegistrationWizard({ userId, userName }: { userId: string; userN
   // Set once the server says the organization exists: a pending autosave must not bring the cleared draft back.
   const finished = useRef(false)
 
-  // The step cannot be ahead of the first incomplete one (no skipping through the URL).
-  const firstIncomplete = firstStepWithErrors(validateOrganization(form)) ?? 'summary'
+  // The step cannot be ahead of the first incomplete one (no skipping through the URL). That limit is taken when the
+  // URL changes, not on every render: typing the last field of a step must not move on to a later `?step=` (#43).
   const requested = params.get('step')
+  const [limit, setLimit] = useState(() => ({ requested, step: firstIncompleteStep(form) }))
+  let ceiling = limit.step
+  if (limit.requested !== requested) {
+    ceiling = firstIncompleteStep(form)
+    setLimit({ requested, step: ceiling })
+  }
   const wanted: StepId = isStepId(requested) ? requested : startStep
-  const step = stepIndex(wanted) > stepIndex(firstIncomplete) ? firstIncomplete : wanted
+  const step = stepIndex(wanted) > stepIndex(ceiling) ? ceiling : wanted
   const errors: OrganizationErrors = { ...(attempted.has(step) ? validateStep(step, form) : {}), ...serverErrors }
 
   const register = useMutation({
@@ -143,7 +152,7 @@ function AccountRegistrationWizard({ userId, userName }: { userId: string; userN
           finished.current = true
           clearDraft(userId)
           markRegistered(userId)
-          reauthenticate('/')
+          reauthenticate('/').catch(() => setNotice(REAUTHENTICATE_FAILED))
         } else if ('fields' in failure) {
           setServerErrors(failure.fields)
           focusFirstError.current = true
