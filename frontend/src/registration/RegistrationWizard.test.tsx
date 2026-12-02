@@ -233,7 +233,7 @@ describe('RegistrationWizard', () => {
     const api = vi.fn(async () => {
       calls += 1
       throw new ApiError(429, '/organization/registration', undefined,
-        { code: 'TOO_MANY_REGISTRATIONS', detail: 'Foram feitas demasiadas tentativas de registo. Tente novamente mais tarde.' }, 3434)
+        { code: 'TOO_MANY_REGISTRATIONS', detail: 'Foram feitas demasiadas tentativas de registo. Tente novamente mais tarde.' }, { retryAfter: 3434 })
     }) as unknown as PluginHost['api']
     renderWithHost(<RegistrationWizard />, { url: '/?step=summary', host: { api } })
     click('Registar organização')
@@ -247,7 +247,7 @@ describe('RegistrationWizard', () => {
   it('lets the person try again once the wait has passed', async () => {
     saveDraft('u1', VALID)
     const api = vi.fn(async () => {
-      throw new ApiError(429, '/organization/registration', undefined, { code: 'TOO_MANY_REGISTRATIONS' }, 1)
+      throw new ApiError(429, '/organization/registration', undefined, { code: 'TOO_MANY_REGISTRATIONS' }, { retryAfter: 1 })
     }) as unknown as PluginHost['api']
     renderWithHost(<RegistrationWizard />, { url: '/?step=summary', host: { api } })
     click('Registar organização')

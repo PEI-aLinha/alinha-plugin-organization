@@ -14,7 +14,7 @@ describe('retryWaitMessage', () => {
 })
 
 describe('tooManyAttemptsMessage', () => {
-  const tooMany = new ApiError(429, '/x', undefined, { code: 'TOO_MANY_REGISTRATIONS', detail: 'Tente mais tarde.' }, 120)
+  const tooMany = new ApiError(429, '/x', undefined, { code: 'TOO_MANY_REGISTRATIONS', detail: 'Tente mais tarde.' }, { retryAfter: 120 })
 
   it('says how long is left, then that the person may try again', () => {
     expect(tooManyAttemptsMessage(tooMany, 120)).toBe('Foram feitas demasiadas tentativas. Pode tentar de novo dentro de 2 minutos.')
@@ -32,7 +32,7 @@ describe('useRetryWait', () => {
   afterEach(() => vi.useRealTimers())
 
   it('counts down the Retry-After of a 429 to zero', () => {
-    const error = new ApiError(429, '/x', undefined, undefined, 3)
+    const error = new ApiError(429, '/x', undefined, undefined, { retryAfter: 3 })
     const { result } = renderHook(() => useRetryWait(error))
     expect(result.current).toBe(3)
     act(() => vi.advanceTimersByTime(1000))
@@ -43,17 +43,17 @@ describe('useRetryWait', () => {
 
   it('is zero for anything but a 429 with Retry-After', () => {
     expect(renderHook(() => useRetryWait(new ApiError(429, '/x'))).result.current).toBe(0)
-    expect(renderHook(() => useRetryWait(new ApiError(503, '/x', undefined, undefined, 60))).result.current).toBe(0)
+    expect(renderHook(() => useRetryWait(new ApiError(503, '/x', undefined, undefined, { retryAfter: 60 }))).result.current).toBe(0)
     expect(renderHook(() => useRetryWait(null)).result.current).toBe(0)
   })
 
   it('starts again for a new error', () => {
     const { result, rerender } = renderHook(({ error }) => useRetryWait(error), {
-      initialProps: { error: new ApiError(429, '/x', undefined, undefined, 1) as unknown },
+      initialProps: { error: new ApiError(429, '/x', undefined, undefined, { retryAfter: 1 }) as unknown },
     })
     act(() => vi.advanceTimersByTime(2000))
     expect(result.current).toBe(0)
-    rerender({ error: new ApiError(429, '/x', undefined, undefined, 30) })
+    rerender({ error: new ApiError(429, '/x', undefined, undefined, { retryAfter: 30 }) })
     expect(result.current).toBe(30)
   })
 })
