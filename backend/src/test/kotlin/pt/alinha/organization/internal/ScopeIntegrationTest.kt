@@ -197,7 +197,7 @@ class ScopeIntegrationTest {
             jsonPath("$.result.rulesVersion") { value(ApplicabilityRules.VERSION) }
             jsonPath("$.result.size") { value("medium") }
             jsonPath("$.result.nis2Classification") { value("important") }
-            jsonPath("$.result.indicative") { value(true) }
+            jsonPath("$.result.indicative") { doesNotExist() }
             jsonPath("$.nis2.classification") { value("important") }
             jsonPath("$.nis2.official") { value(false) }
             jsonPath("$.nis2.suggested") { value("important") }

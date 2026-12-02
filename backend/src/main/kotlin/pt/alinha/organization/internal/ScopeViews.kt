@@ -39,7 +39,6 @@ data class ApplicabilityResultView(
     val size: String,
     val nis2Classification: String,
     val cncsMayQualify: Boolean,
-    val indicative: Boolean,
     val frameworks: List<FrameworkApplicabilityView>,
 )
 
@@ -81,7 +80,6 @@ internal fun ApplicabilityResult.toView() = ApplicabilityResultView(
     size = size.apiValue(),
     nis2Classification = nis2Classification.apiValue(),
     cncsMayQualify = cncsMayQualify,
-    indicative = indicative,
     frameworks = frameworks.map(FrameworkApplicability::toView),
 )
 
