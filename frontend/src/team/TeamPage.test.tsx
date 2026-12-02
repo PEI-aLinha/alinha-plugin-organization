@@ -97,6 +97,22 @@ describe('TeamPage', () => {
     expect(await screen.findByText('Este email não parece válido. Exemplo: nome@empresa.pt')).toBeInTheDocument()
   })
 
+  it('says in the form why an email that already has an organization cannot be invited', async () => {
+    const detail = 'Este email já tem uma conta no aLinha ligada a outra organização, por isso não pode aceitar convites. Use outro email.'
+    const { api } = fakeApi([OFFICER], [], () => {
+      throw new ApiError(409, '/organization/invitations', undefined, { code: 'INVITEE_HAS_ORGANIZATION', detail })
+    })
+    renderPage(api)
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Convidar analista' }))
+    fireEvent.change(screen.getByLabelText('Email'), { target: { value: 'rita@outra.pt' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Criar convite' }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(detail)
+    expect(screen.queryByLabelText('Link do convite')).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Criar convite' })).toBeInTheDocument()
+  })
+
   it('removes an analyst after confirming', async () => {
     const { api, calls } = fakeApi([OFFICER, ANALYST], [], () => undefined)
     renderPage(api)
