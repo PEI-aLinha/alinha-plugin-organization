@@ -21,6 +21,7 @@ const stepTitle = () => screen.getByRole('heading', { level: 2 })
 const SECTOR_LABEL = sectorById('industria')!.label
 const SUBSECTOR_LABEL = sectorById('industria')!.subsectors.find((s) => s.id === 'automoveis')!.label
 
+const REAUTH_FAILED = 'Não foi possível entrar na organização. Recarregue a página ou entre de novo.'
 const PROFILE = { id: 'org-1', version: 0, name: 'Componentes Águeda, Lda.' }
 const problem = (status: number, body: object) => new ApiError(status, '/organization/registration', undefined, body)
 
@@ -138,6 +139,35 @@ describe('RegistrationWizard', () => {
     expect(screen.queryByLabelText('Denominação')).not.toBeInTheDocument()
     click('Entrar na organização')
     expect(host.reauthenticate).toHaveBeenCalledWith('/')
+  })
+
+  it('stays on the step being typed when the URL asks for a later one (#43)', async () => {
+    // `?step=size` with the company step incomplete: the wizard shows "Empresa". Finishing its last field must not
+    // move on by itself; only "Continuar" does.
+    renderWithHost(<RegistrationWizard />, { url: '/?step=size' })
+    expect(stepTitle()).toHaveTextContent('Empresa')
+    fillCompany()
+    expect(stepTitle()).toHaveTextContent('Empresa')
+    expect(screen.getByLabelText('Código CAE principal')).toHaveValue(VALID.cae)
+    click('Continuar')
+    await waitFor(() => expect(stepTitle()).toHaveTextContent('Atividade'))
+  })
+
+  it('says so when signing in again fails after a 409 (#43)', async () => {
+    saveDraft('u1', VALID)
+    const api = vi.fn(async () => { throw problem(409, { code: 'ORGANIZATION_ALREADY_EXISTS' }) }) as unknown as PluginHost['api']
+    const reauthenticate = vi.fn(async () => { throw new Error('refresh failed') })
+    renderWithHost(<RegistrationWizard />, { url: '/?step=summary', host: { api, reauthenticate } })
+    click('Registar organização')
+    expect(await screen.findByText(REAUTH_FAILED)).toBeInTheDocument()
+  })
+
+  it('says so when "Entrar na organização" cannot sign in again (#43)', async () => {
+    markRegistered('u1', 'Componentes Águeda, Lda.')
+    const reauthenticate = vi.fn(async () => { throw new Error('refresh failed') })
+    renderWithHost(<RegistrationWizard />, { host: { reauthenticate } })
+    click('Entrar na organização')
+    expect(await screen.findByText(REAUTH_FAILED)).toBeInTheDocument()
   })
 
   it('tells screen readers which steps are done', () => {
