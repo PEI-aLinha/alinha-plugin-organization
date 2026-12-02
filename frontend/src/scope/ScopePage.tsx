@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Link } from 'react-router'
 import { ArrowLeft, Scale } from 'lucide-react'
-import { ApiError, useApiQuery, useHost } from '@alinha/plugin-sdk'
+import { ApiError, errorMessage, useApiQuery, useHost } from '@alinha/plugin-sdk'
 import { EmptyState, ErrorState, LegalAssistant, PageHeader, SkeletonRows, buttonClass, type AssistantAnswer } from '@alinha/ui'
 import { QualificationModal } from './QualificationModal'
 import { ScopeQuestions } from './ScopeQuestions'
@@ -31,14 +31,22 @@ export function ScopePage() {
       <ArrowLeft className="size-4" aria-hidden />Voltar à organização
     </Link>
   )
-  // FR21: the scope is not about one control, so the question carries no framework or control id.
+  // FR21: the scope is not about one control, so the question carries no framework, control id or version. The
+  // message shown on failure is the backend's own, in Portuguese (errorMessage), not the technical one.
+  const ask = async (question: string): Promise<AssistantAnswer> => {
+    try {
+      return await api<AssistantAnswer>('/api/ai/assistant/ask', {
+        method: 'POST',
+        body: JSON.stringify({ question }),
+      })
+    } catch (error) {
+      throw new Error(errorMessage(error), { cause: error })
+    }
+  }
   const header = (
     <PageHeader title={TITLE} subtitle={SUBTITLE} actions={
       <>
-        <LegalAssistant onAsk={(question) => api<AssistantAnswer>('/api/ai/assistant/ask', {
-          method: 'POST',
-          body: JSON.stringify({ question }),
-        })} />
+        {can('assistant', 'ask') && <LegalAssistant onAsk={ask} />}
         {back}
       </>
     } />
