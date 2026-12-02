@@ -63,6 +63,25 @@ describe('ScopePage', () => {
     expect(await screen.findByText(unavailable)).toBeInTheDocument()
   })
 
+  it.each([
+    [403, 'Não tem permissão para usar o assistente.'],
+    [422, 'A pergunta não pode ser respondida com os dados desta página.'],
+  ])('shows the detail the backend sent on a %i from the assistant', async (status, detail) => {
+    // A 403 can happen mid-session (the role changed) and a 422 names a bad page context: both must reach the person,
+    // not a generic "try again".
+    const api = vi.fn(async (path: string) => {
+      if (path === '/api/ai/assistant/ask') throw new ApiError(status, path, undefined, { code: 'PROBLEM', detail })
+      return SCOPE_ANSWERED
+    }) as unknown as PluginHost['api']
+    renderWithHost(<ScopePage />, { host: { api } })
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Perguntar ao assistente' }))
+    fireEvent.change(screen.getByLabelText('A sua pergunta'), { target: { value: 'O RGPD aplica-se-me?' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Enviar' }))
+
+    expect(await screen.findByText(detail)).toBeInTheDocument()
+  })
+
   it('shows a loading state while the scope is on its way', () => {
     renderPage(vi.fn(() => new Promise<never>(() => {})) as PluginHost['api'])
 
