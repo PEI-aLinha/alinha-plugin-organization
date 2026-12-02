@@ -5,6 +5,9 @@ import { REAUTHENTICATE_FAILED } from './messages'
 import type { OrganizationForm } from './organizationForm'
 import { Summary } from './Summary'
 
+/** The scope questions inside the new organization; the shell resolves its address (`/?to=`). */
+const NEXT_STEP = '/?to=organization/scope'
+
 /**
  * End of the wizard: the organization is registered and the account is now its designated responsible person.
  * Without `form`, the user registered on an earlier visit and only needs to sign in again; `name` is null when
@@ -20,12 +23,14 @@ export function RegistrationDone({ name, form, onRegisterAgain }: {
   const [failed, setFailed] = useState(false)
   const enter = () => {
     setFailed(false)
-    reauthenticate('/').catch(() => setFailed(true))
+    // A just-registered organization has not answered the scope questions: that is its next step (#35). After a 409
+    // (no name) the organization may be further along, so it opens its home page.
+    reauthenticate(name ? NEXT_STEP : '/').catch(() => setFailed(true))
   }
   return (
     <div className="flex flex-col gap-6">
       <PageHeader
-        title={name ? `A ${name} está registada` : 'A sua organização já está registada'}
+        title={name ? `Registo concluído: ${name}` : 'A sua organização já está registada'}
         subtitle={form
           ? 'A organização ficou associada à sua conta. É o Responsável designado: vê toda a informação da empresa e pode convidar a sua equipa.'
           : 'O registo já foi feito. Entre de novo para abrir a área da sua organização.'}

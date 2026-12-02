@@ -121,7 +121,7 @@ describe('RegistrationWizard', () => {
     const api = vi.fn(async () => PROFILE) as unknown as PluginHost['api']
     const { host } = renderWithHost(<RegistrationWizard />, { url: '/?step=summary', host: { api } })
     click('Registar organização')
-    expect(await screen.findByRole('heading', { name: 'A Componentes Águeda, Lda. está registada' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Registo concluído: Componentes Águeda, Lda.' })).toBeInTheDocument()
     const [path, init] = vi.mocked(api).mock.calls[0] as [string, RequestInit]
     expect(path).toBe('/organization/registration')
     expect(init.method).toBe('POST')
@@ -129,16 +129,17 @@ describe('RegistrationWizard', () => {
     expect(loadDraft('u1')).toBeNull()
     expect(registration('u1')).toEqual({ name: 'Componentes Águeda, Lda.' })
     click('Entrar na organização')
-    expect(host.reauthenticate).toHaveBeenCalledWith('/')
+    // Next step after registering: the scope questions of the new organization (#35).
+    expect(host.reauthenticate).toHaveBeenCalledWith('/?to=organization/scope')
   })
 
   it('offers to sign in again, not an empty form, when the account registered on an earlier visit', () => {
     markRegistered('u1', 'Componentes Águeda, Lda.')
     const { host } = renderWithHost(<RegistrationWizard />)
-    expect(screen.getByRole('heading', { name: 'A Componentes Águeda, Lda. está registada' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Registo concluído: Componentes Águeda, Lda.' })).toBeInTheDocument()
     expect(screen.queryByLabelText('Denominação')).not.toBeInTheDocument()
     click('Entrar na organização')
-    expect(host.reauthenticate).toHaveBeenCalledWith('/')
+    expect(host.reauthenticate).toHaveBeenCalledWith('/?to=organization/scope')
   })
 
   it('stays on the step being typed when the URL asks for a later one (#43)', async () => {
