@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { useLocation } from 'react-router'
 import { MailOpen } from 'lucide-react'
 import { ApiError, errorMessage, useApiMutation, useHost } from '@alinha/plugin-sdk'
-import { Button, Card, EmptyState, Logo } from '@alinha/ui'
+import { Button, Card, EmptyState } from '@alinha/ui'
 
 /**
  * `/onboarding/invitation#<token>`: a new account joins the organization that invited it (organization#6, ADR 0007).
@@ -64,14 +64,8 @@ export function AcceptInvitationPage() {
     }
   }
 
-  return (
-    <div className="min-h-dvh bg-paper-soft px-5 pb-28 pt-10 max-md:pt-6">
-      <div className="mx-auto flex max-w-[640px] flex-col gap-7">
-        <header><Logo /></header>
-        <main id="conteudo" className="flex flex-col gap-7">{content}</main>
-      </div>
-    </div>
-  )
+  // Only the content: the shell's onboarding layout draws the logo, the <main id="conteudo"> and the skip link (#38).
+  return <div className="mx-auto flex w-full max-w-[640px] flex-col gap-7">{content}</div>
 }
 
 /**
