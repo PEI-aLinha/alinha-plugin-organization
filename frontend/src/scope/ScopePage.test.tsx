@@ -39,6 +39,30 @@ describe('ScopePage', () => {
     expect(await screen.findByText(/O RGPD aplica-se às empresas/)).toBeInTheDocument()
   })
 
+  it('does not offer the assistant to someone without assistant:ask', async () => {
+    renderWithHost(<ScopePage />, {
+      host: { api: returning(SCOPE_ANSWERED), can: (resource) => resource !== 'assistant' },
+    })
+
+    await screen.findByRole('region', { name: 'Entidade importante' })
+    expect(screen.queryByRole('button', { name: 'Perguntar ao assistente' })).not.toBeInTheDocument()
+  })
+
+  it('shows the message the backend sent when the assistant fails', async () => {
+    const unavailable = 'O assistente não está disponível de momento. Tente mais tarde ou pergunte ao seu consultor.'
+    const api = vi.fn(async (path: string) => {
+      if (path === '/api/ai/assistant/ask') throw new ApiError(503, path, undefined, { code: 'ASSISTANT_UNAVAILABLE', detail: unavailable })
+      return SCOPE_ANSWERED
+    }) as unknown as PluginHost['api']
+    renderWithHost(<ScopePage />, { host: { api } })
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Perguntar ao assistente' }))
+    fireEvent.change(screen.getByLabelText('A sua pergunta'), { target: { value: 'O RGPD aplica-se-me?' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Enviar' }))
+
+    expect(await screen.findByText(unavailable)).toBeInTheDocument()
+  })
+
   it('shows a loading state while the scope is on its way', () => {
     renderPage(vi.fn(() => new Promise<never>(() => {})) as PluginHost['api'])
 
