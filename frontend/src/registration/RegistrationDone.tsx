@@ -1,9 +1,9 @@
 import { useState } from 'react'
 import { useHost } from '@alinha/plugin-sdk'
 import { Button, PageHeader } from '@alinha/ui'
+import { REAUTHENTICATE_FAILED } from './messages'
 import type { OrganizationForm } from './organizationForm'
 import { Summary } from './Summary'
-import { REAUTHENTICATE_FAILED } from './RegistrationWizard'
 
 /**
  * End of the wizard: the organization is registered and the account is now its designated responsible person.

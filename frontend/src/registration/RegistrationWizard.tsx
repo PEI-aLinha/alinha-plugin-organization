@@ -8,12 +8,12 @@ import {
   EMPTY_ORGANIZATION, STEPS, firstStepWithErrors, fromServerErrors, isStepId, stepIndex, toOrganizationInput,
   validateOrganization, validateStep, type OrganizationErrors, type OrganizationForm, type OrganizationProfile, type StepId,
 } from './organizationForm'
+import { REAUTHENTICATE_FAILED } from './messages'
 import { RegistrationDone } from './RegistrationDone'
 import { STEP_FIELDS } from './steps'
 import { Summary } from './Summary'
 
 const AUTOSAVE_DELAY_MS = 400
-export const REAUTHENTICATE_FAILED = 'Não foi possível entrar na organização. Recarregue a página ou entre de novo.'
 
 const firstIncompleteStep = (form: OrganizationForm): StepId => firstStepWithErrors(validateOrganization(form)) ?? 'summary'
 const GENERIC_ERROR = 'Não foi possível concluir o registo. Verifique a ligação e tente novamente.'
