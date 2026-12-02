@@ -1,4 +1,4 @@
-import { fireEvent, screen, within } from '@testing-library/react'
+import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import { ApiError, type PluginHost } from '@alinha/plugin-sdk'
 import { renderWithHost } from '../test/renderWithHost'
@@ -13,6 +13,32 @@ const renderPage = (api: PluginHost['api'], canEdit = true) =>
   renderWithHost(<ScopePage />, { toasts: true, host: { api, can: (_resource, action = 'read') => action === 'read' || canEdit } })
 
 describe('ScopePage', () => {
+  it('the assistant is opened without a control', async () => {
+    const api = vi.fn(async (path: string, init?: RequestInit) => {
+      if (path === '/api/ai/assistant/ask' && init?.method === 'POST') {
+        return {
+          text: 'O RGPD aplica-se às empresas que tratam dados de pessoas.',
+          sources: ['RGPD, art. 2.º, n.º 1'],
+          notAnswered: false,
+          aiGenerated: true,
+          generatedAt: '2026-12-02T10:00:00Z',
+          consultantEmail: null,
+        }
+      }
+      return SCOPE_ANSWERED
+    }) as unknown as PluginHost['api'] & ReturnType<typeof vi.fn>
+    renderWithHost(<ScopePage />, { host: { api } })
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Perguntar ao assistente' }))
+    fireEvent.change(screen.getByLabelText('A sua pergunta'), { target: { value: 'O RGPD aplica-se-me?' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Enviar' }))
+
+    await waitFor(() => expect(api.mock.calls.map(([path]) => path)).toContain('/api/ai/assistant/ask'))
+    const [, init] = api.mock.calls.find(([path]) => path === '/api/ai/assistant/ask')!
+    expect(JSON.parse((init as RequestInit).body as string)).toEqual({ question: 'O RGPD aplica-se-me?' })
+    expect(await screen.findByText(/O RGPD aplica-se às empresas/)).toBeInTheDocument()
+  })
+
   it('shows a loading state while the scope is on its way', () => {
     renderPage(vi.fn(() => new Promise<never>(() => {})) as PluginHost['api'])
 
