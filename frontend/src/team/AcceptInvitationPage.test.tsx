@@ -27,6 +27,19 @@ describe('AcceptInvitationPage', () => {
     expect(api).not.toHaveBeenCalled()
   })
 
+  it('says how long to wait after too many attempts and keeps the button off until then', async () => {
+    const api = vi.fn(async () => {
+      throw new ApiError(429, '/organization/invitations/accept', undefined,
+        { code: 'TOO_MANY_REGISTRATIONS', detail: 'Foram feitas demasiadas tentativas de registo. Tente novamente mais tarde.' }, 90)
+    }) as unknown as PluginHost['api']
+    renderWithHost(<AcceptInvitationPage />, { url: '/onboarding/invitation#segredo-123', host: { api } })
+
+    fireEvent.click(screen.getByRole('button', { name: 'Aceitar convite' }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Pode tentar de novo dentro de 2 minutos.')
+    expect(screen.getByRole('button', { name: 'Aceitar convite' })).toBeDisabled()
+  })
+
   it('shows the server message when the invitation is for another email', async () => {
     const detail = 'Este convite foi enviado para outro email. Entre com a conta desse email para o aceitar.'
     const api = vi.fn(async () => {
