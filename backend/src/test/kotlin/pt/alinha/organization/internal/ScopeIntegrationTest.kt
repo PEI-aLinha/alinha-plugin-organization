@@ -457,8 +457,9 @@ class ScopeIntegrationTest {
         }
     }
 
+    // An analyst sees only the tasks given to them (PRODUCT.md, alinha#223).
     @ParameterizedTest(name = "{0} reads the scope: {1}")
-    @CsvSource("responsible,200", "consultant,200", "analyst,200", "registrant,403")
+    @CsvSource("responsible,200", "consultant,200", "analyst,403", "registrant,403")
     fun `who reads the scope`(role: String, status: Int) {
         val tenant = registered()
 
