@@ -27,7 +27,7 @@ data class ApplicabilityAnswers(
     )
 }
 
-/** What the client sends, before validation. Omitted booleans mean false; omitted entity types mean none. */
+/** What the client sends, before validation. Yes-or-no answers and entity types are required; omitted follow-up boxes mean not ticked. */
 data class ApplicabilityAnswersInput(
     val publicBody: Boolean? = null,
     val annualBalanceSheetEur: Long? = null,
