@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Link } from 'react-router'
 import { ArrowLeft, Scale } from 'lucide-react'
 import { ApiError, useApiQuery, useHost } from '@alinha/plugin-sdk'
-import { EmptyState, ErrorState, PageHeader, SkeletonRows, buttonClass } from '@alinha/ui'
+import { EmptyState, ErrorState, LegalAssistant, PageHeader, SkeletonRows, buttonClass, type AssistantAnswer } from '@alinha/ui'
 import { QualificationModal } from './QualificationModal'
 import { ScopeQuestions } from './ScopeQuestions'
 import { ScopeResult } from './ScopeResult'
@@ -19,7 +19,7 @@ const isNotRegistered = (error: unknown) =>
  * classification and the laws that apply, and the official CNCS qualification, which overrides the suggestion.
  */
 export function ScopePage() {
-  const { can } = useHost()
+  const { api, can } = useHost()
   const canEdit = can('organization', 'edit')
   const scope = useApiQuery<Scope>(['organization', 'scope'], '/organization/scope')
   const [editing, setEditing] = useState(false)
@@ -31,7 +31,18 @@ export function ScopePage() {
       <ArrowLeft className="size-4" aria-hidden />Voltar à organização
     </Link>
   )
-  const header = <PageHeader title={TITLE} subtitle={SUBTITLE} actions={back} />
+  // FR21: the scope is not about one control, so the question carries no framework or control id.
+  const header = (
+    <PageHeader title={TITLE} subtitle={SUBTITLE} actions={
+      <>
+        <LegalAssistant onAsk={(question) => api<AssistantAnswer>('/api/ai/assistant/ask', {
+          method: 'POST',
+          body: JSON.stringify({ question }),
+        })} />
+        {back}
+      </>
+    } />
+  )
 
   if (scope.isPending) {
     return <>{header}<SkeletonRows rows={6} label="A carregar o âmbito regulatório…" /></>
