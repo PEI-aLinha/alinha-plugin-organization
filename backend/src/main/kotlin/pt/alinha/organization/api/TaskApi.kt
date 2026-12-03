@@ -51,7 +51,10 @@ data class TaskAssignment(
      * The owning plugin names its own types, so the task list needs no list of them.
      */
     val typeLabel: String,
-    /** The work's id in the owning plugin. */
+    /**
+     * The work's id in the owning plugin, in a format the owning plugin defines and documents, e.g.
+     * `<assessmentId>/<questionId>` for `assessment-question` (assessment plugin README, "Delegated questions").
+     */
     val reference: String,
     /** What to do, in European Portuguese, shown in the assignee's task list. */
     val title: String,
