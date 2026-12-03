@@ -121,7 +121,7 @@ describe('RegistrationWizard', () => {
     const api = vi.fn(async () => PROFILE) as unknown as PluginHost['api']
     const { host } = renderWithHost(<RegistrationWizard />, { url: '/?step=summary', host: { api } })
     click('Registar organização')
-    expect(await screen.findByRole('heading', { name: 'A Componentes Águeda, Lda. está registada' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Registo concluído: Componentes Águeda, Lda.' })).toBeInTheDocument()
     const [path, init] = vi.mocked(api).mock.calls[0] as [string, RequestInit]
     expect(path).toBe('/organization/registration')
     expect(init.method).toBe('POST')
@@ -129,14 +129,24 @@ describe('RegistrationWizard', () => {
     expect(loadDraft('u1')).toBeNull()
     expect(registration('u1')).toEqual({ name: 'Componentes Águeda, Lda.' })
     click('Entrar na organização')
-    expect(host.reauthenticate).toHaveBeenCalledWith('/')
+    // Next step after registering: the scope questions of the new organization (#35).
+    expect(host.reauthenticate).toHaveBeenCalledWith('/?to=organization/scope')
   })
 
   it('offers to sign in again, not an empty form, when the account registered on an earlier visit', () => {
     markRegistered('u1', 'Componentes Águeda, Lda.')
     const { host } = renderWithHost(<RegistrationWizard />)
-    expect(screen.getByRole('heading', { name: 'A Componentes Águeda, Lda. está registada' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Registo concluído: Componentes Águeda, Lda.' })).toBeInTheDocument()
     expect(screen.queryByLabelText('Denominação')).not.toBeInTheDocument()
+    click('Entrar na organização')
+    // It may have answered the scope questions since: its home page, not the questions again.
+    expect(host.reauthenticate).toHaveBeenCalledWith('/')
+  })
+
+  it('opens the home page when the earlier visit did not learn the organization\'s name (409)', () => {
+    markRegistered('u1')
+    const { host } = renderWithHost(<RegistrationWizard />)
+    expect(screen.getByRole('heading', { name: 'A sua organização já está registada' })).toBeInTheDocument()
     click('Entrar na organização')
     expect(host.reauthenticate).toHaveBeenCalledWith('/')
   })
