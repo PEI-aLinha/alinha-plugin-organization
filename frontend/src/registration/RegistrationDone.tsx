@@ -1,5 +1,7 @@
+import { useState } from 'react'
 import { useHost } from '@alinha/plugin-sdk'
 import { Button, PageHeader } from '@alinha/ui'
+import { REAUTHENTICATE_FAILED } from './messages'
 import type { OrganizationForm } from './organizationForm'
 import { Summary } from './Summary'
 
@@ -15,6 +17,11 @@ export function RegistrationDone({ name, form, onRegisterAgain }: {
   onRegisterAgain?: () => void
 }) {
   const { reauthenticate } = useHost()
+  const [failed, setFailed] = useState(false)
+  const enter = () => {
+    setFailed(false)
+    reauthenticate('/').catch(() => setFailed(true))
+  }
   return (
     <div className="flex flex-col gap-6">
       <PageHeader
@@ -24,9 +31,12 @@ export function RegistrationDone({ name, form, onRegisterAgain }: {
           : 'O registo já foi feito. Entre de novo para abrir a área da sua organização.'}
       />
       {form && <Summary form={form} />}
+      {failed && (
+        <p role="alert" className="rounded-[10px] border border-danger px-3.5 py-2.5 text-sm font-semibold text-danger">{REAUTHENTICATE_FAILED}</p>
+      )}
       <div className="flex flex-wrap items-center gap-3 max-sm:flex-col max-sm:items-stretch">
         {/* A new sign-in brings the token with the new organization (ADR 0004). */}
-        <Button className="max-sm:w-full" onClick={() => reauthenticate('/')}>
+        <Button className="max-sm:w-full" onClick={enter}>
           Entrar na organização
         </Button>
         {onRegisterAgain && (
