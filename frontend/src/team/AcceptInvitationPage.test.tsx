@@ -5,6 +5,14 @@ import { renderWithHost } from '../test/renderWithHost'
 import { AcceptInvitationPage, CANNOT_ACCEPT } from './AcceptInvitationPage'
 
 describe('AcceptInvitationPage', () => {
+  it('renders only its content: the onboarding layout already has the logo, <main> and #conteudo (#38)', () => {
+    const { container } = renderWithHost(<AcceptInvitationPage />, { url: '/#abc' })
+    expect(container.querySelector('main')).toBeNull()
+    expect(container.querySelector('#conteudo')).toBeNull()
+    expect(screen.queryByRole('img', { name: /aLinha/i })).not.toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 1, name: 'Juntar-se à equipa' })).toBeInTheDocument()
+  })
+
   it('accepts with the token from the fragment, then refreshes the session', async () => {
     const api = vi.fn(async () => undefined) as unknown as PluginHost['api']
     const reauthenticate = vi.fn(async () => undefined)

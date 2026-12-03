@@ -15,7 +15,13 @@ const YES_NO: RadioOption<YesNo>[] = [
 
 /** Server field (JSON path) → the question that shows its message. */
 const SERVER_FIELDS: Record<string, keyof ScopeForm> = {
+  publicBody: 'publicBody',
   'nis2.entityTypes': 'entityTypes',
+  'nis2.criticalEntity': 'criticalEntity',
+  'nis2.significantImpact': 'significantImpact',
+  'nis2.higherEducation': 'higherEducation',
+  'aiAct.usesAiSystems': 'usesAiSystems',
+  'aiAct.providesAiSystems': 'providesAiSystems',
   annualBalanceSheetEur: 'balanceSheet',
   gdpr: 'processesPersonalData',
   'gdpr.processesPersonalData': 'processesPersonalData',

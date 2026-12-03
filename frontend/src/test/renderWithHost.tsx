@@ -13,7 +13,7 @@ export function renderWithHost(ui: ReactNode, { url = '/', host = {} }: { url?: 
     user: { id: 'u1', name: 'Rui Santos', roles: ['registrant'] },
     can: () => true,
     api: vi.fn(async () => { throw new Error('unexpected API call') }) as PluginHost['api'],
-    reauthenticate: vi.fn(),
+    reauthenticate: vi.fn(async () => {}),
     ...host,
   }
   const router = createMemoryRouter([{ path: '*', element: ui }], { initialEntries: [url] })
