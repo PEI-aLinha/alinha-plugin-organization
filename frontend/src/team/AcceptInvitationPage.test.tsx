@@ -38,7 +38,7 @@ describe('AcceptInvitationPage', () => {
   it('says how long to wait after too many attempts and keeps the button off until then', async () => {
     const api = vi.fn(async () => {
       throw new ApiError(429, '/organization/invitations/accept', undefined,
-        { code: 'TOO_MANY_REGISTRATIONS', detail: 'Foram feitas demasiadas tentativas de registo. Tente novamente mais tarde.' }, { retryAfter: 90 })
+        { code: 'TOO_MANY_REGISTRATIONS', detail: 'Foram feitas demasiadas tentativas. Tente novamente mais tarde.' }, { retryAfter: 90 })
     }) as unknown as PluginHost['api']
     renderWithHost(<AcceptInvitationPage />, { url: '/onboarding/invitation#segredo-123', host: { api } })
 

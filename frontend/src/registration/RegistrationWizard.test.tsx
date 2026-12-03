@@ -260,11 +260,11 @@ describe('RegistrationWizard', () => {
   it('shows the server message when registering is not possible right now', async () => {
     saveDraft('u1', VALID)
     const api = vi.fn(async () => {
-      throw problem(429, { code: 'TOO_MANY_REGISTRATIONS', detail: 'Foram feitas demasiadas tentativas de registo. Tente novamente mais tarde.' })
+      throw problem(429, { code: 'TOO_MANY_REGISTRATIONS', detail: 'Foram feitas demasiadas tentativas. Tente novamente mais tarde.' })
     }) as unknown as PluginHost['api']
     renderWithHost(<RegistrationWizard />, { url: '/?step=summary', host: { api } })
     click('Registar organização')
-    expect(await screen.findByRole('alert')).toHaveTextContent('Foram feitas demasiadas tentativas de registo.')
+    expect(await screen.findByRole('alert')).toHaveTextContent('Foram feitas demasiadas tentativas. Tente novamente mais tarde.')
   })
 
   it('says how long to wait after too many attempts and keeps the button off until then', async () => {
@@ -273,7 +273,7 @@ describe('RegistrationWizard', () => {
     const api = vi.fn(async () => {
       calls += 1
       throw new ApiError(429, '/organization/registration', undefined,
-        { code: 'TOO_MANY_REGISTRATIONS', detail: 'Foram feitas demasiadas tentativas de registo. Tente novamente mais tarde.' }, { retryAfter: 3434 })
+        { code: 'TOO_MANY_REGISTRATIONS', detail: 'Foram feitas demasiadas tentativas. Tente novamente mais tarde.' }, { retryAfter: 3434 })
     }) as unknown as PluginHost['api']
     renderWithHost(<RegistrationWizard />, { url: '/?step=summary', host: { api } })
     click('Registar organização')
