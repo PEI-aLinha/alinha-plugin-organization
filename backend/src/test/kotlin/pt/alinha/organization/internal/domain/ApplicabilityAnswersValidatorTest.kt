@@ -11,7 +11,7 @@ fun validAnswersInput(entityTypes: List<String> = listOf("MOTOR_VEHICLE_MANUFACT
     annualBalanceSheetEur = 12_000_000,
     nis2 = Nis2AnswersInput(entityTypes = entityTypes, criticalEntity = false, significantImpact = false, higherEducation = false),
     gdpr = GdprAnswersInput(processesPersonalData = true, regularOrRiskyProcessing = true),
-    aiAct = AiActAnswersInput(usesAiSystems = true),
+    aiAct = AiActAnswersInput(usesAiSystems = true, providesAiSystems = false),
 )
 
 class ApplicabilityAnswersValidatorTest {
@@ -47,18 +47,39 @@ class ApplicabilityAnswersValidatorTest {
     }
 
     @Test
-    fun `omitted booleans are false and omitted entity types are none`() {
-        val answers = valid(ApplicabilityAnswersInput(gdpr = GdprAnswersInput(processesPersonalData = false)))
+    fun `omitted follow-up boxes and balance sheet mean not ticked and unknown`() {
+        val answers = valid(
+            validAnswersInput().copy(
+                annualBalanceSheetEur = null,
+                gdpr = GdprAnswersInput(processesPersonalData = true),
+                aiAct = AiActAnswersInput(usesAiSystems = true, providesAiSystems = false),
+            ),
+        )
 
-        assertThat(answers.publicBody).isFalse()
         assertThat(answers.annualBalanceSheetEur).isNull()
+        assertThat(answers.gdpr.regularOrRiskyProcessing).isFalse()
+        assertThat(answers.aiAct.highRiskArea).isFalse()
+    }
+
+    @Test
+    fun `every yes-or-no question must be answered, never read as no`() {
+        // A missing criticalEntity read as false could turn an essential entity into a non-covered one (#44).
+        val errors = errorsOf(
+            ApplicabilityAnswersInput(gdpr = GdprAnswersInput(processesPersonalData = false), nis2 = Nis2AnswersInput()),
+        )
+
+        assertThat(errors.keys).containsExactlyInAnyOrder(
+            "publicBody", "nis2.entityTypes", "nis2.criticalEntity", "nis2.significantImpact", "nis2.higherEducation",
+            "aiAct.usesAiSystems", "aiAct.providesAiSystems",
+        )
+        assertThat(errors["nis2.criticalEntity"]).isEqualTo("Escolha uma resposta.")
+    }
+
+    @Test
+    fun `no entity type is an answer, an omitted list is not`() {
+        val answers = valid(validAnswersInput(entityTypes = emptyList()))
+
         assertThat(answers.nis2.entityTypes).isEmpty()
-        assertThat(answers.nis2.criticalEntity).isFalse()
-        assertThat(answers.nis2.significantImpact).isFalse()
-        assertThat(answers.nis2.higherEducation).isFalse()
-        assertThat(answers.gdpr.processesPersonalData).isFalse()
-        assertThat(answers.aiAct.usesAiSystems).isFalse()
-        assertThat(answers.aiAct.providesAiSystems).isFalse()
     }
 
     @Test
@@ -84,7 +105,9 @@ class ApplicabilityAnswersValidatorTest {
 
     @Test
     fun `AI details without using or providing AI are a field error`() {
-        val input = validAnswersInput().copy(aiAct = AiActAnswersInput(interactsOrGeneratesContent = true))
+        val input = validAnswersInput().copy(
+            aiAct = AiActAnswersInput(usesAiSystems = false, providesAiSystems = false, interactsOrGeneratesContent = true),
+        )
 
         assertThat(errorsOf(input)).containsExactlyEntriesOf(
             mapOf(
@@ -117,8 +140,10 @@ class ApplicabilityAnswersValidatorTest {
 
         val result = ApplicabilityAnswersValidator.validate(input) as AnswersValidation.Invalid
 
-        assertThat(result.errors.map { it.field }).containsExactly(
-            "annualBalanceSheetEur", "nis2.entityTypes", "gdpr.processesPersonalData", "aiAct",
+        assertThat(result.errors.map { it.field }).containsExactlyInAnyOrder(
+            "annualBalanceSheetEur", "publicBody", "nis2.criticalEntity", "nis2.significantImpact",
+            "nis2.higherEducation", "aiAct.usesAiSystems", "aiAct.providesAiSystems", "nis2.entityTypes",
+            "gdpr.processesPersonalData", "aiAct",
         )
     }
 

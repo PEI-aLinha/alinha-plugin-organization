@@ -14,6 +14,9 @@ object ApplicabilityAnswersValidator {
 
     private val entityTypesByName = Nis2EntityType.entries.associateBy { it.name }
 
+    private const val ANSWER_REQUIRED = "Escolha uma resposta."
+    private const val PICK_A_TYPE = "Escolha pelo menos um tipo, ou indique que nenhum descreve a empresa."
+
     fun validate(input: ApplicabilityAnswersInput): AnswersValidation {
         val errors = mutableListOf<FieldError>()
         fun fail(field: String, message: String) { errors += FieldError(field, message) }
@@ -23,7 +26,18 @@ object ApplicabilityAnswersValidator {
             fail("annualBalanceSheetEur", "Use só números, em euros e sem cêntimos. Exemplo: 18 500 000.")
         }
 
+        // Every yes-or-no question is required: a missing answer read as "no" could change the NIS2 classification
+        // (criticalEntity alone makes an entity essential, #44). Only the follow-up boxes may be left out.
+        fun requireAnswer(field: String, value: Boolean?) { if (value == null) fail(field, ANSWER_REQUIRED) }
+        requireAnswer("publicBody", input.publicBody)
+        requireAnswer("nis2.criticalEntity", input.nis2?.criticalEntity)
+        requireAnswer("nis2.significantImpact", input.nis2?.significantImpact)
+        requireAnswer("nis2.higherEducation", input.nis2?.higherEducation)
+        requireAnswer("aiAct.usesAiSystems", input.aiAct?.usesAiSystems)
+        requireAnswer("aiAct.providesAiSystems", input.aiAct?.providesAiSystems)
+
         val names = input.nis2?.entityTypes.orEmpty()
+        if (input.nis2?.entityTypes == null) fail("nis2.entityTypes", PICK_A_TYPE)
         if (names.any { it !in entityTypesByName }) {
             fail("nis2.entityTypes", "Há um tipo de entidade que não existe. Recarregue a página e escolha de novo.")
         }

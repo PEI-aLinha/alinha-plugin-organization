@@ -23,10 +23,9 @@ import pt.alinha.core.compliance.ApplicabilityRules
 import pt.alinha.core.compliance.Nis2Classification
 import pt.alinha.core.compliance.Nis2EntityType
 import pt.alinha.core.tenant.TenantContext
-import pt.alinha.organization.internal.domain.ApplicabilityAnswersInput
 import pt.alinha.organization.internal.domain.CncsQualificationInput
 import pt.alinha.organization.internal.domain.GdprAnswersInput
-import pt.alinha.organization.internal.domain.Nis2AnswersInput
+import pt.alinha.organization.internal.domain.validAnswersInput
 import pt.alinha.pluginapi.TenantId
 import tools.jackson.databind.json.JsonMapper
 import java.time.LocalDate
@@ -61,7 +60,7 @@ private fun answersBody(
      "nis2": {"entityTypes": [${entityTypes.joinToString { "\"$it\"" }}], "criticalEntity": false,
               "significantImpact": false, "higherEducation": false},
      "gdpr": $gdpr,
-     "aiAct": {"usesAiSystems": true}}
+     "aiAct": {"usesAiSystems": true, "providesAiSystems": false}}
 """.trimIndent()
 
 @SpringBootTest(classes = [OrganizationTestApplication::class])
@@ -382,9 +381,20 @@ class ScopeIntegrationTest {
     }
 
     @Test
+    fun `a scope without criticalEntity is refused, not saved as no`() {
+        val tenant = registered()
+
+        answer(tenant, answersBody().replace("\"criticalEntity\": false,", "")).andExpect {
+            status { isUnprocessableContent() }
+            jsonPath("$.errors[0].field") { value("nis2.criticalEntity") }
+        }
+        assertThat(auditCount(tenant, "organization.scope-answered")).isZero()
+    }
+
+    @Test
     fun `a second first save is a version conflict`() {
         val tenant = registered()
-        val input = ApplicabilityAnswersInput(gdpr = GdprAnswersInput(processesPersonalData = false), nis2 = Nis2AnswersInput())
+        val input = validAnswersInput().copy(gdpr = GdprAnswersInput(processesPersonalData = false))
 
         val error = raceWithUncommittedInsert(
             tenant,
