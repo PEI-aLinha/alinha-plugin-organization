@@ -28,6 +28,9 @@ private val CORE_MESSAGES = mapOf(
     "INVITATION_FOR_ANOTHER_EMAIL" to
         "Este convite foi enviado para outro email. Entre com a conta desse email para o aceitar.",
     "MEMBER_NOT_FOUND" to "Esta pessoa já não faz parte da equipa.",
+    "INVITEE_HAS_ORGANIZATION" to
+        "Este email já tem uma conta no aLinha ligada a outra organização, por isso não pode aceitar convites. " +
+        "Use outro email.",
 )
 
 /** Field errors for core codes about one field, so the form can show the message next to it. */
