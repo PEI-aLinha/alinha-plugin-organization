@@ -20,8 +20,8 @@ class OrganizationPluginTest {
     }
 
     @Test
-    fun `analysts only read and see their tasks, and only a registrant registers`() {
-        assertThat(manifest.rolePermissions["analyst"]).containsExactlyInAnyOrder(OrganizationPlugin.READ, OrganizationPlugin.TASKS)
+    fun `analysts see only their tasks and the organization's name, and only a registrant registers`() {
+        assertThat(manifest.rolePermissions["analyst"]).containsExactlyInAnyOrder(OrganizationPlugin.SUMMARY, OrganizationPlugin.TASKS)
         manifest.rolePermissions.filterKeys { it != "registrant" }.values
             .forEach { assertThat(it).doesNotContain(OrganizationPlugin.REGISTER) }
     }

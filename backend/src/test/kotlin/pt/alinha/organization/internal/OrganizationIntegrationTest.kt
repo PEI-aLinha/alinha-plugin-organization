@@ -35,6 +35,7 @@ import java.util.UUID
 
 private const val REGISTRATION = "/api/organization/registration"
 private const val PROFILE = "/api/organization/profile"
+private const val SUMMARY = "/api/organization/summary"
 
 private fun body(
     nif: String = "509180027",
@@ -246,8 +247,9 @@ class OrganizationIntegrationTest {
         register(token = "$role.$sub.${UUID.randomUUID()}").andExpect { status { isForbidden() } }
     }
 
+    // An analyst sees only the tasks given to them, not the NIF, turnover or contacts (PRODUCT.md, alinha#223).
     @ParameterizedTest(name = "{0} reads the profile: {1}")
-    @CsvSource("responsible,200", "analyst,200", "consultant,200", "registrant,403")
+    @CsvSource("responsible,200", "analyst,403", "consultant,200", "registrant,403")
     fun `who reads the profile`(role: String, status: Int) {
         val tenant = registered()
 
@@ -255,6 +257,38 @@ class OrganizationIntegrationTest {
             header("Authorization", "Bearer $role.${UUID.randomUUID()}.$tenant")
             if (role == "consultant") header("X-Alinha-Tenant", tenant)
         }.andExpect { status { isEqualTo(status) } }
+    }
+
+    @ParameterizedTest(name = "{0} reads the organization's name: {1}")
+    @CsvSource("responsible,200", "analyst,200", "consultant,200", "registrant,403")
+    fun `who reads the organization's name`(role: String, status: Int) {
+        val tenant = registered()
+
+        mvc.get(SUMMARY) {
+            header("Authorization", "Bearer $role.${UUID.randomUUID()}.$tenant")
+            if (role == "consultant") header("X-Alinha-Tenant", tenant)
+        }.andExpect { status { isEqualTo(status) } }
+    }
+
+    @Test
+    fun `the summary has the organization's id and name and nothing else`() {
+        val tenant = registered()
+
+        val body = mvc.get(SUMMARY) { header("Authorization", "Bearer analyst.${UUID.randomUUID()}.$tenant") }
+            .andExpect {
+                status { isOk() }
+                jsonPath("$.id") { isNotEmpty() }
+                jsonPath("$.name") { value("Componentes Águeda, Lda.") }
+            }.andReturn().response.contentAsString
+        assertThat(JsonMapper.builder().build().readTree(body).propertyNames()).containsExactlyInAnyOrder("id", "name")
+    }
+
+    @Test
+    fun `the summary of an organization not registered yet is a 404`() {
+        mvc.get(SUMMARY) { header("Authorization", "Bearer analyst.${UUID.randomUUID()}.${UUID.randomUUID()}") }.andExpect {
+            status { isNotFound() }
+            jsonPath("$.code") { value("ORGANIZATION_NOT_REGISTERED") }
+        }
     }
 
     @ParameterizedTest(name = "{0} edits the profile: {1}")
