@@ -50,6 +50,11 @@ import pt.alinha.organization.internal.web.OrganizationProblems
 import pt.alinha.organization.internal.web.ScopeController
 import pt.alinha.organization.internal.web.TaskController
 import pt.alinha.pluginapi.TenantId
+import org.springframework.http.HttpStatus
+import org.springframework.web.ErrorResponseException
+import pt.alinha.core.identity.DisplayName
+import pt.alinha.core.identity.DisplayNameKind
+import pt.alinha.core.identity.UserDirectory
 import java.util.Collections
 import java.util.concurrent.atomic.AtomicInteger
 
@@ -75,6 +80,24 @@ class FakeIdentityMembership : IdentityMembership {
     override fun members(tenantId: TenantId) = accounts.values.filter { tenantOf[it.subject] == tenantId }
 
     override fun endSessions(subject: String) = Unit
+}
+
+/**
+ * Names the members of the current organization from [FakeIdentityMembership]; anyone else is removed, as the core's
+ * directory does. Can be told to fail like the identity provider.
+ */
+class FakeUserDirectory(private val members: FakeIdentityMembership, private val tenants: TenantContext) : UserDirectory {
+    @Volatile var fail = false
+
+    override fun names(subjects: Collection<String>): Map<String, DisplayName> {
+        if (fail) throw ErrorResponseException(HttpStatus.SERVICE_UNAVAILABLE)
+        val current = tenants.current()
+        return subjects.associateWith { subject ->
+            members.members(current).firstOrNull { it.subject == subject }?.name
+                ?.let { DisplayName(it, DisplayNameKind.PERSON) }
+                ?: DisplayName("Utilizador removido", DisplayNameKind.REMOVED)
+        }
+    }
 }
 
 /** Records assignments instead of calling Keycloak; can be told to fail. */
@@ -174,6 +197,9 @@ class ConsultantAssignedCollector {
 class OrganizationTestApplication {
     @Bean
     fun identityDirectory() = FakeIdentityDirectory()
+
+    @Bean
+    fun userDirectory(members: FakeIdentityMembership, tenants: TenantContext) = FakeUserDirectory(members, tenants)
 
     @Bean
     fun consultantAssignment(tenants: TenantContext) = FakeConsultantAssignment(tenants)

@@ -11,6 +11,7 @@ import org.springframework.web.bind.annotation.ResponseStatus
 import org.springframework.web.bind.annotation.RestController
 import pt.alinha.core.access.RequiresPermission
 import pt.alinha.core.tenant.TenantAgnostic
+import pt.alinha.organization.internal.InvitationPreviewView
 import pt.alinha.organization.internal.MembersService
 import java.time.Instant
 import java.util.UUID
@@ -57,6 +58,15 @@ class MembersController(private val members: MembersService) {
     @DeleteMapping("/invitations/{invitationId}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     fun revoke(@PathVariable invitationId: UUID) = members.revokeInvitation(invitationId)
+
+    /**
+     * Who invited the caller, and to which organization, before they accept (organization#38). POST, so the secret stays
+     * out of URLs and logs, like on accept.
+     */
+    @TenantAgnostic
+    @RequiresPermission("invitation", "accept")
+    @PostMapping("/invitations/preview")
+    fun preview(@RequestBody body: AcceptInvitationRequest): InvitationPreviewView = members.preview(body.token.orEmpty())
 
     /** A new account joins the organization that invited it; it has no tenant yet, so none is resolved (ADR 0007). */
     @TenantAgnostic
