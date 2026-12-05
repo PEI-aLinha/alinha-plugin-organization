@@ -115,7 +115,7 @@ class TaskIntegrationTest {
     private fun audit(action: String): List<String> = jdbc.queryForList(
         "select details::text from audit.audit_event where tenant_id = ? and action = ? order by occurred_at",
         String::class.java, tenant.value, action,
-    )
+    ).requireNoNulls()
 
     @Test
     fun `a member sees only their own tasks, open ones first by due date`() {

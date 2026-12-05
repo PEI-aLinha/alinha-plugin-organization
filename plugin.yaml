@@ -17,11 +17,12 @@ permissions:      # RBAC resources; role mapping lives in OrganizationPlugin.kt
   - member:manage           # responsible: invite and remove analysts
   - invitation:accept       # registrant: join the organization that invited them (ADR 0007)
 nav:              # menu entries; GET /api/plugins shows each one only to roles with its permission
-  - label: "Organização"
-    path: organization
+  - label: "Âmbito regulatório"
+    path: organization/scope
     area: client
     resource: organization       # checked as organization:edit, the permission the page itself needs (alinha#209)
     action: edit
+    order: 20
   - label: "As minhas tarefas"
     path: tasks
     area: client
@@ -31,3 +32,10 @@ nav:              # menu entries; GET /api/plugins shows each one only to roles 
     path: team
     area: client
     resource: member
+    order: 75
+  - label: "Definições"
+    path: organization
+    area: client
+    resource: organization
+    action: edit
+    order: 80

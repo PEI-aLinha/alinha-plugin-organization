@@ -32,9 +32,10 @@ class OrganizationPlugin : AlinhaPlugin {
         ),
         nav = listOf(
             // The same permission as the page (frontend `MANAGE`), so the menu never offers a page that refuses.
-            NavEntry("Organização", "organization", NavArea.CLIENT, resource = "organization", action = "edit"),
+            NavEntry("Âmbito regulatório", "organization/scope", NavArea.CLIENT, resource = "organization", action = "edit", order = 20),
             NavEntry("As minhas tarefas", "tasks", NavArea.CLIENT, resource = "task", order = 15),
-            NavEntry("Equipa", "team", NavArea.CLIENT, resource = "member"),
+            NavEntry("Equipa", "team", NavArea.CLIENT, resource = "member", order = 75),
+            NavEntry("Definições", "organization", NavArea.CLIENT, resource = "organization", action = "edit", order = 80),
         ),
     )
 
