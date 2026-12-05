@@ -12,6 +12,6 @@ export function invitationLink(token: string, origin: string = window.location.o
 }
 
 export const ROLE_LABEL: Record<Member['role'], string> = {
-  responsible: 'Responsável',
+  responsible: 'Responsável designado',
   analyst: 'Analista',
 }
