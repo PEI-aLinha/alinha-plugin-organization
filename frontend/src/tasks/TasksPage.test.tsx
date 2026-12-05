@@ -1,4 +1,4 @@
-import { screen, within } from '@testing-library/react'
+import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import type { ApiResponse } from '@alinha/api-client'
 import { ApiError, type PluginHost } from '@alinha/plugin-sdk'
@@ -23,7 +23,7 @@ const task = (overrides: Partial<Task>): Task => ({
 })
 
 const renderPage = (api: PluginHost['api']) =>
-  renderWithHost(<TasksPage />, { url: '/org/compagueda/tasks', host: { api } })
+  renderWithHost(<TasksPage />, { url: '/org/compagueda/tasks', host: { api }, toasts: true })
 
 describe('TasksPage', () => {
   it('lists the open tasks with their due date and a link to the work, then the done ones', async () => {
@@ -47,6 +47,25 @@ describe('TasksPage', () => {
     expect(within(done).queryByRole('link')).toBeNull()
     expect(screen.getByText('2 tarefas por fazer')).toBeInTheDocument()
     expect(api).toHaveBeenCalledWith('/organization/tasks/mine', expect.anything())
+  })
+
+  it('marks an open task as done and reloads the list (organization#40)', async () => {
+    const open = task({ title: 'Ligar o GitHub' })
+    let done = false
+    const api = vi.fn(async (_path: string, init?: RequestInit) => {
+      if (init?.method === 'POST') {
+        done = true
+        return { ...open, status: 'done', completedAt: '2026-12-05T10:00:00Z' }
+      }
+      return [done ? { ...open, status: 'done', completedAt: '2026-12-05T10:00:00Z' } : open]
+    }) as unknown as PluginHost['api']
+    renderPage(api)
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Marcar como feita: Ligar o GitHub' }))
+
+    expect(await screen.findByText('Tarefa concluída.')).toBeInTheDocument()
+    await waitFor(() => expect(screen.getByRole('region', { name: 'Concluídas' })).toHaveTextContent('Ligar o GitHub'))
+    expect(api).toHaveBeenCalledWith(`/organization/tasks/${open.id}/complete`, expect.objectContaining({ method: 'POST' }))
   })
 
   it('marks an open task past its due date as overdue', async () => {
