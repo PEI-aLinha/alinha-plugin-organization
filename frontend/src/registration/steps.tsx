@@ -1,6 +1,5 @@
 import type { ComponentProps, ReactNode } from 'react'
-import { Button, Field, Select, TextArea, TextInput } from '@alinha/ui'
-import { Section, twoColumns } from './Section'
+import { Button, Field, Section, Select, TextArea, TextInput, twoColumns } from '@alinha/ui'
 import type { FieldKey, OrganizationErrors, OrganizationForm, StepId } from './organizationForm'
 import { SECTORS, sectorById } from './sectors'
 
