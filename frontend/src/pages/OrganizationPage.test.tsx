@@ -27,6 +27,10 @@ const PROFILE: OrganizationProfile = {
   updatedAt: '2026-11-01T10:00:00Z',
 }
 
+/** Calls for the profile only: the page also asks for the consultant's card (organization#36). */
+const profileCalls = (api: PluginHost['api']) =>
+  (api as unknown as ReturnType<typeof vi.fn>).mock.calls.filter(([path]) => path === '/organization/profile').length
+
 const renderPage = (api: PluginHost['api']) => renderWithHost(<OrganizationPage />, { host: { api } })
 
 describe('OrganizationPage', () => {
@@ -65,7 +69,7 @@ describe('OrganizationPage', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Tentar de novo' }))
 
     expect(await screen.findByText('509 180 027')).toBeInTheDocument()
-    expect(api).toHaveBeenCalledTimes(2)
+    expect(profileCalls(api)).toBe(2)
   })
 
   it('shows the profile with the sector label instead of its id', async () => {
@@ -121,7 +125,7 @@ describe('OrganizationPage', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Guardar' }))
 
     expect(await screen.findByText('Indique só o domínio, por exemplo empresa.pt.')).toBeInTheDocument()
-    expect(api).toHaveBeenCalledTimes(1)
+    expect(profileCalls(api)).toBe(1)
   })
 
   it('shows the server message for a shared domain', async () => {
