@@ -41,7 +41,8 @@ function Section({ title, children, action }: { title: string; children: ReactNo
 }
 
 function FrameworkCard({ framework }: { framework: Framework }) {
-  const info = FRAMEWORKS[framework.framework] ?? { name: framework.framework, fullName: '', summary: '' }
+  // A regulation added to the rules before this page knows it: a neutral name, never the raw id (organization#40).
+  const info = FRAMEWORKS[framework.framework] ?? { name: 'Outro regime', fullName: '', summary: '' }
   const titleId = useId()
   return (
     <Card aria-labelledby={titleId} soft={framework.applies === 'no'} className="flex h-full flex-col gap-3 px-6 py-6">
