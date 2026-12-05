@@ -33,7 +33,7 @@ const submit = () => fireEvent.click(screen.getByRole('button', { name: 'Ver o r
 
 function renderQuestions(scope: Scope = SCOPE_EMPTY, api?: PluginHost['api']) {
   const onSaved = vi.fn()
-  const view = renderWithHost(<ScopeQuestions scope={scope} onSaved={onSaved} />, api ? { host: { api } } : {})
+  const view = renderWithHost(<ScopeQuestions scope={scope} onSaved={onSaved} />, { toasts: true, ...(api ? { host: { api } } : {}) })
   return { ...view, onSaved }
 }
 
@@ -125,6 +125,7 @@ describe('ScopeQuestions', () => {
     await waitFor(() => expect(api).toHaveBeenCalled())
     const body = JSON.parse((api as unknown as ReturnType<typeof vi.fn>).mock.calls[0][1].body as string)
     expect(body.version).toBe(1)
+    expect(await screen.findByText('Respostas guardadas.')).toBeInTheDocument()
   })
 
   it('shows the server field errors on a 422', async () => {
