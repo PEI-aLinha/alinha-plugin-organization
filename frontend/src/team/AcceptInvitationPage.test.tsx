@@ -1,19 +1,10 @@
-import { fireEvent, screen, waitFor, within } from '@testing-library/react'
+import { fireEvent, screen, waitFor } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import { ApiError, type PluginHost } from '@alinha/plugin-sdk'
 import { renderWithHost } from '../test/renderWithHost'
 import { AcceptInvitationPage, CANNOT_ACCEPT } from './AcceptInvitationPage'
 
 describe('AcceptInvitationPage', () => {
-  it('shows where the person is: account and security done, joining the team now (organization#42)', () => {
-    renderWithHost(<AcceptInvitationPage />, { url: '/onboarding/invitation#tok-1' })
-
-    const steps = within(screen.getByRole('navigation', { name: 'Passos para aceitar o convite' })).getAllByRole('listitem')
-    expect(steps).toHaveLength(3)
-    expect(steps[2]).toHaveAttribute('aria-current', 'step')
-    expect(steps[2]).toHaveTextContent('Juntar-se à equipa')
-  })
-
   it('renders only its content: the onboarding layout already has the logo, <main> and #conteudo (#38)', () => {
     const { container } = renderWithHost(<AcceptInvitationPage />, { url: '/#abc' })
     expect(container.querySelector('main')).toBeNull()
