@@ -10,7 +10,7 @@ import type { Scope } from './scopeForm'
 const returning = (scope: Scope) => vi.fn(async () => scope) as unknown as PluginHost['api']
 
 const renderPage = (api: PluginHost['api'], canEdit = true) =>
-  renderWithHost(<ScopePage />, { host: { api, can: (_resource, action = 'read') => action === 'read' || canEdit } })
+  renderWithHost(<ScopePage />, { toasts: true, host: { api, can: (_resource, action = 'read') => action === 'read' || canEdit } })
 
 describe('ScopePage', () => {
   it('shows a loading state while the scope is on its way', () => {
@@ -44,6 +44,15 @@ describe('ScopePage', () => {
 
     expect(await screen.findByText('Ainda sem respostas')).toBeInTheDocument()
     expect(screen.queryByRole('heading', { name: '1. O que a empresa faz' })).not.toBeInTheDocument()
+  })
+
+  it('names a regulation it does not know yet in plain words, never by its id (organization#40)', async () => {
+    const result = SCOPE_ANSWERED.result!
+    const scope = { ...SCOPE_ANSWERED, result: { ...result, frameworks: [...result.frameworks, { framework: 'dora-2025', applies: 'no' as const, findings: [] }] } }
+    renderPage(returning(scope))
+
+    expect(await screen.findByRole('heading', { name: 'Outro regime' })).toBeInTheDocument()
+    expect(screen.queryByText('dora-2025')).not.toBeInTheDocument()
   })
 
   it('shows the indicative classification with the MyCiber reminder', async () => {

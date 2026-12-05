@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { UserPlus, Users } from 'lucide-react'
 import { errorMessage, formatDate, useApiMutation, useApiQuery, useHost } from '@alinha/plugin-sdk'
-import { Badge, Button, Card, EmptyState, ErrorState, Modal, PageHeader, SkeletonRows } from '@alinha/ui'
+import { Avatar, Badge, Button, Card, DataTable, EmptyState, ErrorState, initialsOf, Modal, PageHeader, SkeletonRows, type ColumnDef } from '@alinha/ui'
 import { InviteModal } from './InviteModal'
 import { ROLE_LABEL, TEAM_KEY, type Invitation, type Member } from './types'
 
@@ -9,7 +9,7 @@ type Confirm = { kind: 'remove'; member: Member } | { kind: 'cancel'; invitation
 
 /** The Designated Officer's team page (organization#6, FR05, US12): members and pending invitations. */
 export function TeamPage() {
-  const { can } = useHost()
+  const { can, user } = useHost()
   const manage = can('member', 'manage')
   const members = useApiQuery<Member[]>([...TEAM_KEY, 'members'], '/organization/members')
   const invitations = useApiQuery<Invitation[]>([...TEAM_KEY, 'invitations'], '/organization/invitations')
@@ -37,25 +37,9 @@ export function TeamPage() {
       {header}
       <section aria-labelledby="team-members" className="flex flex-col gap-3">
         <h2 id="team-members" className="section-title">Membros</h2>
-        <Card>
-          <ul role="list" aria-label="Membros da organização" className="flex flex-col divide-y divide-line-soft">
-            {members.data.map((m) => (
-              <li key={m.id} className="flex flex-wrap items-center justify-between gap-3 py-3 first:pt-0 last:pb-0">
-                <div className="flex min-w-0 flex-col">
-                  <span className="font-semibold text-ink">{m.name ?? m.email ?? 'Sem nome'}</span>
-                  {m.name && m.email && <span className="text-[0.8125rem] text-ink-soft">{m.email}</span>}
-                </div>
-                <div className="flex items-center gap-3">
-                  <Badge tone={m.role === 'responsible' ? 'dark' : 'neutral'}>{ROLE_LABEL[m.role]}</Badge>
-                  {manage && m.role === 'analyst' && (
-                    <Button variant="ghost" size="sm" onClick={() => setConfirm({ kind: 'remove', member: m })}
-                      aria-label={`Remover ${m.name ?? m.email}`}>Remover</Button>
-                  )}
-                </div>
-              </li>
-            ))}
-          </ul>
-        </Card>
+        <DataTable data={members.data} columns={memberColumns(user?.id, manage, (member) => setConfirm({ kind: 'remove', member }))}
+          getRowId={(m) => m.id} caption="Membros da organização"
+          renderCard={(m) => <MemberCard member={m} me={m.id === user?.id} onRemove={manage && m.role === 'analyst' ? () => setConfirm({ kind: 'remove', member: m }) : undefined} />} />
         {analysts.length === 0 && invitations.data.length === 0 && (
           <EmptyState icon={<Users className="size-5" aria-hidden />} title="Ainda sem analistas" headingLevel={3}>
             Convide quem o ajuda com a cibersegurança, da sua equipa ou de fora. Cada analista vê só as tarefas que
@@ -95,6 +79,56 @@ export function TeamPage() {
       {inviting && <InviteModal initialEmail={inviting.email} onClose={() => setInviting(null)} />}
       {confirm && <ConfirmModal confirm={confirm} onClose={() => setConfirm(null)} />}
     </>
+  )
+}
+
+const displayName = (m: Member) => m.name ?? m.email ?? 'Sem nome'
+
+/** The person: initials, name ("(você)" for the one signed in) and e-mail. */
+function Person({ member, me }: { member: Member; me: boolean }) {
+  return (
+    <span className="flex min-w-0 items-center gap-3">
+      <Avatar initials={initialsOf(displayName(member))} size={36} />
+      <span className="flex min-w-0 flex-col">
+        <span className="truncate font-semibold text-ink">
+          {displayName(member)}{me && <span className="font-normal text-ink-soft"> (você)</span>}
+        </span>
+        {member.name && member.email && <span className="truncate text-[0.8125rem] text-ink-soft">{member.email}</span>}
+      </span>
+    </span>
+  )
+}
+
+const RoleBadge = ({ member }: { member: Member }) =>
+  <Badge tone={member.role === 'responsible' ? 'dark' : 'neutral'}>{ROLE_LABEL[member.role]}</Badge>
+
+/**
+ * Members as in the prototype (organization#42): who, role, status and, for whoever manages the team, removing an
+ * analyst. Everyone listed has accepted, so the status is "Ativo"; pending people are in the invitations below.
+ */
+function memberColumns(myId: string | undefined, manage: boolean, onRemove: (m: Member) => void): ColumnDef<Member>[] {
+  return [
+    { id: 'person', header: 'Pessoa', enableSorting: false, cell: ({ row }) => <Person member={row.original} me={row.original.id === myId} /> },
+    { id: 'role', header: 'Papel', enableSorting: false, meta: { width: 200 }, cell: ({ row }) => <RoleBadge member={row.original} /> },
+    { id: 'status', header: 'Estado', enableSorting: false, meta: { width: 120 }, cell: () => <Badge tone="signal">Ativo</Badge> },
+    {
+      id: 'actions', header: '', enableSorting: false, meta: { width: 120 },
+      cell: ({ row }) => manage && row.original.role === 'analyst' && (
+        <Button variant="ghost" size="sm" onClick={() => onRemove(row.original)} aria-label={`Remover ${displayName(row.original)}`}>Remover</Button>
+      ),
+    },
+  ]
+}
+
+function MemberCard({ member, me, onRemove }: { member: Member; me: boolean; onRemove?: () => void }) {
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-3">
+      <Person member={member} me={me} />
+      <span className="flex items-center gap-2">
+        <RoleBadge member={member} />
+        {onRemove && <Button variant="ghost" size="sm" onClick={onRemove} aria-label={`Remover ${displayName(member)}`}>Remover</Button>}
+      </span>
+    </div>
   )
 }
 

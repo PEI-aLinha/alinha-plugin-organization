@@ -41,12 +41,34 @@ describe('TasksPage', () => {
     expect(within(open).getByText('Registo de ativo')).toBeInTheDocument()
     expect(within(open).getByText('Prazo: 05/12/2099')).toBeInTheDocument()
     expect(within(open).getByText('Sem prazo')).toBeInTheDocument()
-    expect(within(open).getAllByRole('link', { name: 'Abrir' })).toHaveLength(1)
+    expect(within(open).getAllByRole('link', { name: /Responder/ })).toHaveLength(1)
     const done = screen.getByRole('region', { name: 'Concluídas' })
     expect(within(done).getByText('Responder à pergunta sobre MFA')).toBeInTheDocument()
     expect(within(done).queryByRole('link')).toBeNull()
     expect(screen.getByText('2 tarefas por fazer')).toBeInTheDocument()
     expect(api).toHaveBeenCalledWith('/organization/tasks/mine', expect.anything())
+  })
+
+  it('greets the person by first name and names each action by the kind of work (organization#40)', async () => {
+    const api = vi.fn(async () => [
+      task({ title: 'Pergunta sobre MFA' }),
+      task({ title: 'Ligar o GitHub', type: 'code-repository-connect', typeLabel: 'Integração', link: 'integrations' }),
+      task({ title: 'Registar o servidor', type: 'risk-assets-asset', typeLabel: 'Registo de ativo', link: 'assets' }),
+      task({ title: 'Outra coisa', type: 'something-new', typeLabel: 'Outro', link: 'elsewhere' }),
+    ]) as unknown as PluginHost['api']
+
+    renderPage(api)
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'Olá, Rui' })).toBeInTheDocument()
+    const open = screen.getByRole('region', { name: 'Por fazer' })
+    expect(within(open).getByRole('heading', { level: 2, name: 'Por fazer' })).toHaveClass('section-title')
+    expect(within(open).getAllByRole('link').map((l) => l.textContent)).toEqual(['Responder', 'Ligar', 'Registar', 'Abrir'])
+  })
+
+  it('keeps the page title when nobody is signed in', async () => {
+    renderWithHost(<TasksPage />, { url: '/org/compagueda/tasks', host: { api: vi.fn(async () => []) as unknown as PluginHost['api'], user: null } })
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'As minhas tarefas' })).toBeInTheDocument()
   })
 
   it('marks an open task past its due date as overdue', async () => {

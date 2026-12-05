@@ -12,4 +12,4 @@ export function Section({ title, description, children }: { title: string; descr
   )
 }
 
-export const twoColumns = 'grid items-start gap-4 sm:grid-cols-2'
+export const twoColumns = 'grid items-start gap-4 md:grid-cols-2'
