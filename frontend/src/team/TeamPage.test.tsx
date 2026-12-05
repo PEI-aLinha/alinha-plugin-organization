@@ -27,15 +27,30 @@ function fakeApi(members: Member[], invitations: Invitation[], onWrite?: (call: 
 }
 
 const renderPage = (api: PluginHost['api'], can: PluginHost['can'] = () => true) =>
-  renderWithHost(<TeamPage />, { host: { api, can }, toasts: true })
+  renderWithHost(<TeamPage />, { host: { api, can, user: { id: OFFICER.id, name: OFFICER.name!, roles: ['responsible'] } }, toasts: true })
 
 describe('TeamPage', () => {
+  it('shows the members as a table with initials, role and status, and marks the person signed in (organization#42)', async () => {
+    renderPage(fakeApi([OFFICER, ANALYST], []).api)
+
+    const table = await screen.findByRole('table', { name: /Membros da organização/ })
+    expect(within(table).getAllByRole('columnheader').map((h) => h.textContent)).toEqual(['Pessoa', 'Papel', 'Estado', ''])
+    const [, officer, analyst] = within(table).getAllByRole('row')
+    expect(officer).toHaveTextContent('Rui Santos (você)')
+    expect(within(officer).getByText('RS')).toBeInTheDocument()
+    expect(within(officer).getByText('Ativo')).toBeInTheDocument()
+    expect(analyst).not.toHaveTextContent('(você)')
+    expect(within(analyst).getByText('pedro@compagueda.pt')).toBeInTheDocument()
+    expect(within(analyst).getByRole('button', { name: 'Remover Pedro Almeida' })).toBeInTheDocument()
+    expect(within(officer).queryByRole('button')).not.toBeInTheDocument()
+  })
+
   it('lists the members with their role and the pending invitations', async () => {
     renderPage(fakeApi([OFFICER, ANALYST], [PENDING]).api)
 
-    const members = await screen.findByRole('list', { name: 'Membros da organização' })
+    const members = await screen.findByRole('table', { name: /Membros da organização/ })
     expect(within(members).getByText('Rui Santos')).toBeInTheDocument()
-    expect(within(members).getByText('Responsável')).toBeInTheDocument()
+    expect(within(members).getByText('Responsável designado')).toBeInTheDocument()
     expect(within(members).getByText('Analista')).toBeInTheDocument()
     const pending = screen.getByRole('list', { name: 'Convites pendentes' })
     expect(within(pending).getByText('ana@compagueda.pt')).toBeInTheDocument()
@@ -45,7 +60,8 @@ describe('TeamPage', () => {
   it('never offers to remove the Designated Officer', async () => {
     renderPage(fakeApi([OFFICER, ANALYST], []).api)
 
-    expect(await screen.findByRole('button', { name: 'Remover Pedro Almeida' })).toBeInTheDocument()
+    const table = await screen.findByRole('table', { name: /Membros da organização/ })
+    expect(within(table).getByRole('button', { name: 'Remover Pedro Almeida' })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Remover Rui Santos' })).not.toBeInTheDocument()
   })
 
@@ -120,7 +136,7 @@ describe('TeamPage', () => {
     const { api, calls } = fakeApi([OFFICER, ANALYST], [], () => undefined)
     renderPage(api)
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Remover Pedro Almeida' }))
+    fireEvent.click(within(await screen.findByRole('table', { name: /Membros da organização/ })).getByRole('button', { name: 'Remover Pedro Almeida' }))
     fireEvent.click(screen.getByRole('button', { name: 'Remover da equipa' }))
 
     await waitFor(() => expect(calls.some((c) => c.init?.method === 'DELETE')).toBe(true))
@@ -140,7 +156,7 @@ describe('TeamPage', () => {
   it('offers no changes without member:manage', async () => {
     renderPage(fakeApi([OFFICER, ANALYST], [PENDING]).api, (resource, action) => !(resource === 'member' && action === 'manage'))
 
-    await screen.findByRole('list', { name: 'Membros da organização' })
+    await screen.findByRole('table', { name: /Membros da organização/ })
     expect(screen.queryByRole('button', { name: 'Convidar analista' })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /Remover/ })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /Cancelar o convite/ })).not.toBeInTheDocument()

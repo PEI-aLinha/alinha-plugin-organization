@@ -38,8 +38,9 @@ function CompanyStep(props: StepProps) {
     <Section title="Identificação da empresa" description="Encontra estes dados na certidão permanente.">
       <TextField step={props} name="name" label="Denominação" hint="O nome oficial da empresa." autoComplete="organization" placeholder="Ex.: Componentes Águeda, Lda." />
       <div className={twoColumns}>
-        <TextField step={props} name="nif" label="NIF" hint="9 dígitos." inputMode="numeric" maxLength={20} />
-        <TextField step={props} name="cae" label="Código CAE principal" hint="5 dígitos. Ex.: 29320." inputMode="numeric" maxLength={20} />
+        {/* 9 digits plus two separators the server ignores ("509 180 027"); the CAE is 5 digits (organization#41). */}
+        <TextField step={props} name="nif" label="NIF" hint="9 dígitos." inputMode="numeric" maxLength={11} placeholder="Ex.: 509 180 027" />
+        <TextField step={props} name="cae" label="Código CAE principal" hint="5 dígitos." inputMode="numeric" maxLength={5} placeholder="Ex.: 29320" />
       </div>
     </Section>
   )

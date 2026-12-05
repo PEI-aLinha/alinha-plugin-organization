@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { ApiError, errorMessage, fieldErrors, useApiMutation } from '@alinha/plugin-sdk'
-import { Button, Card, Checkbox, Field, Note, RadioGroup, TextInput, type RadioOption } from '@alinha/ui'
+import { Button, Card, Checkbox, Field, Note, RadioGroup, TextInput, useToast, type RadioOption } from '@alinha/ui'
 import {
   fromAnswers, groupEntityTypes, toAnswersBody, validateScope,
   type AnswersBody, type EntityTypeOption, type Nis2EntityType, type Scope, type ScopeErrors, type ScopeForm, type YesNo,
@@ -87,11 +87,15 @@ export function ScopeQuestions({ scope, onSaved, onCancel }: { scope: Scope; onS
   useEffect(() => {
     if (failedSubmits > 0) focusFirstInvalid(formRef.current)
   }, [failedSubmits])
+  const toast = useToast()
   const save = useApiMutation<AnswersBody, Scope>({
     method: 'PUT',
     path: '/organization/scope/answers',
     invalidates: [['organization', 'scope']],
-    onSuccess: () => onSaved(),
+    onSuccess: () => {
+      toast.show('Respostas guardadas.', 'success')
+      onSaved()
+    },
     onError: (error) => {
       const byField: ScopeErrors = {}
       for (const [field, message] of Object.entries(fieldErrors(error))) {
@@ -157,7 +161,7 @@ export function ScopeQuestions({ scope, onSaved, onCancel }: { scope: Scope; onS
     <Card className="flex flex-col gap-6 px-6 py-6">
       <form ref={formRef} noValidate onSubmit={submit} className="flex flex-col gap-6">
         <Question n={1} title="O que a empresa faz">
-          <p className="text-[0.875rem] text-ink-soft">
+          <p className="text-[0.8125rem] text-ink-soft">
             Marque todas as atividades que a empresa faz. É isto, e não só o setor, que decide se a lei de cibersegurança se aplica.
           </p>
           <div role="group" aria-label="Atividades da empresa" className="flex flex-col gap-4"

@@ -21,7 +21,8 @@ nav:              # menu entries; GET /api/plugins shows each one only to roles 
   - label: "Organização"
     path: organization
     area: client
-    resource: organization       # checked as organization:read (action defaults to read)
+    resource: organization       # checked as organization:edit, the permission the page itself needs (alinha#209)
+    action: edit
   - label: "As minhas tarefas"
     path: tasks
     area: client
