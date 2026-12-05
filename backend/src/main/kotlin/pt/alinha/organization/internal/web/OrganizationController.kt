@@ -51,7 +51,7 @@ data class OrganizationSummary(val id: UUID, val name: String)
 class OrganizationController(private val organizations: OrganizationService) {
 
     /** Walking skeleton still used by the plugin page; remove with it when the wizard lands (organization#3). */
-    @RequiresPermission("plugins")
+    @RequiresPermission("session")
     @GetMapping("/ping")
     fun ping() = mapOf("plugin" to "organization", "status" to "ok")
 

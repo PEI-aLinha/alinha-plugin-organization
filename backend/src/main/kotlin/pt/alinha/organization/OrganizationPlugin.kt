@@ -31,9 +31,10 @@ class OrganizationPlugin : AlinhaPlugin {
             "analyst" to setOf(SUMMARY, TASKS),
         ),
         nav = listOf(
-            NavEntry("Organização", "organization", NavArea.CLIENT, resource = "organization"),
+            NavEntry("Âmbito regulatório", "organization/scope", NavArea.CLIENT, resource = "organization", action = "edit", order = 20),
             NavEntry("As minhas tarefas", "tasks", NavArea.CLIENT, resource = "task", order = 15),
-            NavEntry("Equipa", "team", NavArea.CLIENT, resource = "member"),
+            NavEntry("Equipa", "team", NavArea.CLIENT, resource = "member", order = 75),
+            NavEntry("Definições", "organization", NavArea.CLIENT, resource = "organization", action = "edit", order = 80),
         ),
     )
 
