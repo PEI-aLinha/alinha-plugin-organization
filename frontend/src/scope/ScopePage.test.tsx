@@ -46,6 +46,15 @@ describe('ScopePage', () => {
     expect(screen.queryByRole('heading', { name: '1. O que a empresa faz' })).not.toBeInTheDocument()
   })
 
+  it('names a regulation it does not know yet in plain words, never by its id (organization#40)', async () => {
+    const result = SCOPE_ANSWERED.result!
+    const scope = { ...SCOPE_ANSWERED, result: { ...result, frameworks: [...result.frameworks, { framework: 'dora-2025', applies: 'no' as const, findings: [] }] } }
+    renderPage(returning(scope))
+
+    expect(await screen.findByRole('heading', { name: 'Outro regime' })).toBeInTheDocument()
+    expect(screen.queryByText('dora-2025')).not.toBeInTheDocument()
+  })
+
   it('shows the indicative classification with the MyCiber reminder', async () => {
     renderPage(returning(SCOPE_ANSWERED))
 

@@ -2,9 +2,10 @@ import type { ReactNode } from 'react'
 import { Link } from 'react-router'
 import { Building2, Scale } from 'lucide-react'
 import type { ApiResponse } from '@alinha/api-client'
-import { ApiError, formatNumber, useApiQuery } from '@alinha/plugin-sdk'
+import { ApiError, formatCurrency, formatNumber, useApiQuery } from '@alinha/plugin-sdk'
 import { Card, EmptyState, ErrorState, PageHeader, SkeletonRows, buttonClass } from '@alinha/ui'
 import { sectorLabel } from '../registration/sectors'
+import { groupDigits } from '../format'
 import { DomainEditor } from './DomainEditor'
 
 type OrganizationProfile = NonNullable<ApiResponse<'/api/organization/profile'>>
@@ -56,23 +57,30 @@ export function OrganizationPage() {
 }
 
 function ProfileCard({ profile }: { profile: OrganizationProfile }) {
-  const { address, permanentContact } = profile
+  const { address, contacts, permanentContact } = profile
   return (
     <Card>
       <dl className="grid gap-x-8 gap-y-4 md:grid-cols-2">
-        <Field label="NIF">{profile.nif}</Field>
+        <Field label="NIF">{groupDigits(profile.nif)}</Field>
         <Field label="CAE">{profile.cae}</Field>
         <Field label="Setor">{sectorLabel(profile.sector, profile.subsector)}</Field>
+        <Field label="O que a organização faz">{profile.services}</Field>
         <Field label="Nº de trabalhadores">{formatNumber(profile.employees)}</Field>
+        <Field label="Volume de negócios anual">{formatCurrency(profile.turnover)}</Field>
         <Field label="Morada">
           {address.street}
           <br />
           {address.postalCode} {address.city}
         </Field>
+        <Field label="Contactos gerais">
+          {groupDigits(contacts.phone)}
+          <br />
+          <a href={`mailto:${contacts.email}`} className="text-brand hover:underline">{contacts.email}</a>
+        </Field>
         <Field label="Contacto permanente">
           {permanentContact.name}
           <br />
-          {permanentContact.phone}
+          {groupDigits(permanentContact.phone)}
         </Field>
         <Field label="Domínio (site e email)">
           <DomainEditor profile={profile} />
