@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { ApiError, errorMessage, fieldErrors, useApiMutation } from '@alinha/plugin-sdk'
-import { Button, Card, Checkbox, Field, Note, RadioGroup, TextInput, type RadioOption } from '@alinha/ui'
+import { Button, Card, Checkbox, Field, Note, RadioGroup, TextInput, useToast, type RadioOption } from '@alinha/ui'
 import {
   fromAnswers, groupEntityTypes, toAnswersBody, validateScope,
   type AnswersBody, type EntityTypeOption, type Nis2EntityType, type Scope, type ScopeErrors, type ScopeForm, type YesNo,
@@ -87,11 +87,15 @@ export function ScopeQuestions({ scope, onSaved, onCancel }: { scope: Scope; onS
   useEffect(() => {
     if (failedSubmits > 0) focusFirstInvalid(formRef.current)
   }, [failedSubmits])
+  const toast = useToast()
   const save = useApiMutation<AnswersBody, Scope>({
     method: 'PUT',
     path: '/organization/scope/answers',
     invalidates: [['organization', 'scope']],
-    onSuccess: () => onSaved(),
+    onSuccess: () => {
+      toast.show('Respostas guardadas.', 'success')
+      onSaved()
+    },
     onError: (error) => {
       const byField: ScopeErrors = {}
       for (const [field, message] of Object.entries(fieldErrors(error))) {
