@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { useLocation } from 'react-router'
 import { MailOpen } from 'lucide-react'
 import { ApiError, errorMessage, useApiMutation, useHost } from '@alinha/plugin-sdk'
-import { Button, Card, EmptyState } from '@alinha/ui'
+import { Button, Card, EmptyState, Stepper } from '@alinha/ui'
 
 /**
  * `/onboarding/invitation#<token>`: a new account joins the organization that invited it (organization#6, ADR 0007).
@@ -37,6 +37,8 @@ export function AcceptInvitationPage() {
     const error = accept.isError ? acceptError(accept.error) : refreshError ? errorMessage(refreshError) : null
     content = (
       <Card className="flex flex-col gap-5 px-7 py-7 max-md:px-5">
+        {/* The account and its security were set up at sign-up: joining is the last step (organization#42). */}
+        <Stepper steps={ACCEPT_STEPS} current={ACCEPT_STEPS.length - 1} label="Passos para aceitar o convite" />
         <header className="flex flex-col gap-2">
           <h1 className="text-[1.875rem] font-extrabold title-tight">Juntar-se à equipa</h1>
           <p className="text-[1rem] text-ink-soft">
@@ -67,6 +69,8 @@ export function AcceptInvitationPage() {
   // Only the content: the shell's onboarding layout draws the logo, the <main id="conteudo"> and the skip link (#38).
   return <div className="mx-auto flex w-full max-w-[640px] flex-col gap-7">{content}</div>
 }
+
+const ACCEPT_STEPS = [{ label: 'Conta' }, { label: 'Segurança' }, { label: 'Juntar-se à equipa' }]
 
 /**
  * A 403 without a `code` means the account cannot accept at all: usually its email is not verified yet (the contract
