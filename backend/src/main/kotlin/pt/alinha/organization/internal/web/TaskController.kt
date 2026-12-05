@@ -37,7 +37,7 @@ data class TaskResponse(
 private fun TaskView.toResponse() =
     TaskResponse(id, type, typeLabel, reference, title, link, assigneeId, dueDate, status.name.lowercase(), assignedAt, completedAt)
 
-/** `PATCH /tasks/{id}`: the new due date, or null to remove it. */
+/** `PATCH /tasks/{taskId}`: the new due date, or null to remove it. */
 data class TaskUpdate(val dueDate: LocalDate?)
 
 /**
@@ -56,23 +56,23 @@ class TaskController(private val tasks: TaskService) {
 
     /** "Marcar como feita": only the assignee, on their own task. */
     @RequiresPermission("task", "read")
-    @PostMapping("/{id}/complete")
-    fun complete(@PathVariable id: UUID, principal: Principal): TaskResponse = tasks.completeOwn(id, principal.name).toResponse()
+    @PostMapping("/{taskId}/complete")
+    fun complete(@PathVariable taskId: UUID, principal: Principal): TaskResponse = tasks.completeOwn(taskId, principal.name).toResponse()
 
     @RequiresPermission("task", "manage")
     @GetMapping
     fun all(): List<TaskResponse> = tasks.all().map { it.toResponse() }
 
     @RequiresPermission("task", "manage")
-    @PatchMapping("/{id}")
-    fun update(@PathVariable id: UUID, @RequestBody body: TaskUpdate): TaskResponse = tasks.changeDueDate(id, body.dueDate).toResponse()
+    @PatchMapping("/{taskId}")
+    fun update(@PathVariable taskId: UUID, @RequestBody body: TaskUpdate): TaskResponse = tasks.changeDueDate(taskId, body.dueDate).toResponse()
 
     @RequiresPermission("task", "manage")
-    @DeleteMapping("/{id}")
+    @DeleteMapping("/{taskId}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    fun cancel(@PathVariable id: UUID) = tasks.cancel(id)
+    fun cancel(@PathVariable taskId: UUID) = tasks.cancel(taskId)
 
     @RequiresPermission("task", "manage")
-    @PostMapping("/{id}/remind")
-    fun remind(@PathVariable id: UUID): TaskResponse = tasks.remind(id).toResponse()
+    @PostMapping("/{taskId}/remind")
+    fun remind(@PathVariable taskId: UUID): TaskResponse = tasks.remind(taskId).toResponse()
 }
