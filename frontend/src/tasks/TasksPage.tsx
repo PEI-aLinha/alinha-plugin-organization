@@ -77,7 +77,7 @@ function TaskItem({ task }: { task: Task }) {
           <div className="min-w-0">
             {/* Named by the plugin that owns the work, so new kinds of work need no change here. */}
             <p className="text-xs text-muted">{task.typeLabel}</p>
-            <p className="font-medium break-words">{task.title}</p>
+            <p className="font-semibold break-words">{task.title}</p>
             <p className="mt-1 text-sm text-muted">
               {task.status === 'done'
                 ? `Concluída a ${formatDate(task.completedAt)}`
