@@ -5,6 +5,7 @@ import type { ApiResponse } from '@alinha/api-client'
 import { ApiError, formatNumber, useApiQuery } from '@alinha/plugin-sdk'
 import { Card, EmptyState, ErrorState, PageHeader, SkeletonRows, buttonClass } from '@alinha/ui'
 import { sectorLabel } from '../registration/sectors'
+import { ConsultantCard } from '../consultant/ConsultantCard'
 import { DomainEditor } from './DomainEditor'
 
 type OrganizationProfile = NonNullable<ApiResponse<'/api/organization/profile'>>
@@ -50,7 +51,10 @@ export function OrganizationPage() {
           <Scale className="size-4" aria-hidden />Ver o âmbito regulatório
         </Link>
       )} />
-      <ProfileCard profile={profile.data} />
+      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
+        <ProfileCard profile={profile.data} />
+        <ConsultantCard className="self-start" />
+      </div>
     </>
   )
 }
