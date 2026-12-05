@@ -4,9 +4,13 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import { vi } from 'vitest'
 import { PluginHostContext, type PluginHost } from '@alinha/plugin-sdk'
+import { ToastProvider } from '@alinha/ui'
 
 /** Renders `ui` at `url` with a fake shell host (session, `api`, `reauthenticate`), like the shell's onboarding area. */
-export function renderWithHost(ui: ReactNode, { url = '/', host = {} }: { url?: string; host?: Partial<PluginHost> } = {}) {
+export function renderWithHost(
+  ui: ReactNode,
+  { url = '/', host = {}, toasts = false }: { url?: string; host?: Partial<PluginHost>; toasts?: boolean } = {},
+) {
   const fullHost: PluginHost = {
     tenantId: null,
     organization: null,
@@ -21,7 +25,8 @@ export function renderWithHost(ui: ReactNode, { url = '/', host = {} }: { url?: 
   const view = render(
     <QueryClientProvider client={queryClient}>
       <PluginHostContext.Provider value={fullHost}>
-        <RouterProvider router={router} />
+        {/* The shell provides toasts around every page; opt in, since their status region adds a `status` role. */}
+        {toasts ? <ToastProvider><RouterProvider router={router} /></ToastProvider> : <RouterProvider router={router} />}
       </PluginHostContext.Provider>
     </QueryClientProvider>,
   )
