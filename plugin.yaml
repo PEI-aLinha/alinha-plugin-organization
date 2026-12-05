@@ -9,7 +9,8 @@ publishes: [OrganizationRegistered, ConsultantAssigned, TaskAssigned, TaskComple
 consumes: [OrganizationRegistered]   # events it consumes (its own: consultant assignment, organization#5)
 permissions:      # RBAC resources; role mapping lives in OrganizationPlugin.kt
   - organization:register   # registrant: create the organization (ADR 0004)
-  - organization:read       # responsible, consultant, analyst
+  - organization:read       # responsible, consultant: the full profile and the scope
+  - organization-summary:read   # responsible, consultant, analyst: the organization's id and name only
   - organization:edit       # responsible, consultant
   - task:read               # responsible, analyst: their own tasks (organization#7)
   - member:read             # responsible: the team page (organization#6)

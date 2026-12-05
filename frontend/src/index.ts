@@ -15,26 +15,32 @@ import { TeamPage } from './team/TeamPage'
  *   area 'onboarding' → /onboarding/<path> (a new account registering its organization, ADR 0004)
  * User-visible text (title, label) is in European Portuguese, plain language
  * (UI requirement in the technical report). Paths are in English.
+ *
+ * Every page names the permission that opens it (alinha#209). The organization's profile and regulatory scope need
+ * `organization:edit`: the Designated Officer manages them, and an analyst only works on their own tasks.
  */
+/** The organization's profile and scope: the Designated Officer's pages. */
+const MANAGE = { resource: 'organization', action: 'edit' }
+
 export default definePlugin({
   id: 'organization',
   name: 'Organization',
   routes: {
     onboarding: [
-      { path: 'organization', handle: { title: 'Registo da organização' }, Component: RegistrationWizard },
-      { path: 'invitation', handle: { title: 'Convite' }, Component: AcceptInvitationPage },
+      { path: 'organization', handle: { title: 'Registo da organização', resource: 'organization', action: 'register' }, Component: RegistrationWizard },
+      { path: 'invitation', handle: { title: 'Convite', resource: 'invitation', action: 'accept' }, Component: AcceptInvitationPage },
     ],
     client: [
-      { path: 'organization', handle: { title: 'Organização', resource: 'organization', action: 'edit' }, Component: OrganizationPage },
-      { path: 'organization/scope', handle: { title: 'Âmbito regulatório', resource: 'organization', action: 'edit' }, Component: ScopePage },
+      { path: 'organization', handle: { title: 'Organização', ...MANAGE }, Component: OrganizationPage },
+      { path: 'organization/scope', handle: { title: 'Âmbito regulatório', ...MANAGE }, Component: ScopePage },
       { path: 'tasks', handle: { title: 'As minhas tarefas', resource: 'task' }, Component: TasksPage },
       { path: 'team', handle: { title: 'Equipa', resource: 'member' }, Component: TeamPage },
     ],
   },
   nav: [
     // `organization:edit` is held by the Designated Officer, not by the analyst (alinha#209).
-    { label: 'Âmbito regulatório', shortLabel: 'Âmbito', path: 'organization/scope', area: 'client', icon: Scale, resource: 'organization', action: 'edit', order: 20 },
-    { label: 'Definições', path: 'organization', area: 'client', icon: Settings, resource: 'organization', action: 'edit', order: 80 },
+    { label: 'Âmbito regulatório', shortLabel: 'Âmbito', path: 'organization/scope', area: 'client', icon: Scale, ...MANAGE, order: 20 },
+    { label: 'Definições', path: 'organization', area: 'client', icon: Settings, ...MANAGE, order: 80 },
     { label: 'As minhas tarefas', shortLabel: 'Tarefas', path: 'tasks', area: 'client', icon: ListTodo, resource: 'task', order: 15, mobileOrder: 10 },
     { label: 'Equipa', path: 'team', area: 'client', icon: Users, resource: 'member', order: 75 },
   ],

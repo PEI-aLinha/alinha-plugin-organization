@@ -17,6 +17,7 @@ import pt.alinha.organization.internal.domain.AddressInput
 import pt.alinha.organization.internal.domain.ContactsInput
 import pt.alinha.organization.internal.domain.OrganizationProfileInput
 import pt.alinha.organization.internal.domain.PermanentContactInput
+import java.util.UUID
 
 /**
  * Body of `PUT /profile`: the whole organization data plus the version the form was loaded with. It replaces the
@@ -42,6 +43,9 @@ data class OrganizationProfileUpdate(
     )
 }
 
+/** `GET /summary`: what every member may know of their organization, e.g. its name in the session's header. */
+data class OrganizationSummary(val id: UUID, val name: String)
+
 @RestController
 @RequestMapping("/api/organization")
 class OrganizationController(private val organizations: OrganizationService) {
@@ -62,6 +66,13 @@ class OrganizationController(private val organizations: OrganizationService) {
     @GetMapping("/profile")
     fun profile(): OrganizationProfileView =
         organizations.currentProfile() ?: throw OrganizationNotRegisteredException()
+
+    /** The id and name only: an analyst may not read the profile (alinha#223), but the session shows the name. */
+    @RequiresPermission("organization-summary", "read")
+    @GetMapping("/summary")
+    fun summary(): OrganizationSummary =
+        organizations.currentProfile()?.let { OrganizationSummary(it.id, it.name) }
+            ?: throw OrganizationNotRegisteredException()
 
     @RequiresPermission("organization", "edit")
     @PutMapping("/profile")
