@@ -10,8 +10,8 @@ import { EMPTY_ORGANIZATION, type FieldKey, type OrganizationForm } from './orga
  * the wizard opens, so an abandoned wizard does not leave it in the browser for good.
  *
  * Trade-off: localStorage, not sessionStorage, because resuming in a later session is the point of the draft.
- * Until it expires, anyone with access to this browser profile can read it with the developer tools. Clearing it
- * on sign-out needs a hook from the shell, which has none yet (follow-up issue).
+ * Until it expires, anyone with access to this browser profile can read it with the developer tools, unless the
+ * person signs out first: the plugin's `onSignOut` hook calls [forgetAll] (alinha#221).
  */
 const KEY_PREFIX = 'alinha-registration-draft:'
 const VERSION = 2
@@ -153,5 +153,17 @@ export function forgetExpired(): void {
     }
   } catch {
     // Nothing to sweep without storage.
+  }
+}
+
+/** Removes every account's drafts and marks in this browser, e.g. on sign-out (alinha#221). */
+export function forgetAll(): void {
+  try {
+    const s = storage()
+    if (!s) return
+    const keys = Array.from({ length: s.length }, (_, i) => s.key(i)).filter((k): k is string => k !== null)
+    keys.filter((k) => k.startsWith(KEY_PREFIX) || k.startsWith(DONE_PREFIX)).forEach((k) => s.removeItem(k))
+  } catch {
+    // Nothing to clear without storage.
   }
 }
