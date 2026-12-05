@@ -1,5 +1,5 @@
 import { definePlugin } from '@alinha/plugin-sdk'
-import { Building2, ListTodo, Users } from 'lucide-react'
+import { ListTodo, Scale, Settings, Users } from 'lucide-react'
 import { OrganizationPage } from './pages/OrganizationPage'
 import { RegistrationWizard } from './registration/RegistrationWizard'
 import { ScopePage } from './scope/ScopePage'
@@ -33,8 +33,9 @@ export default definePlugin({
   },
   nav: [
     // `organization:edit` is held by the Designated Officer, not by the analyst (alinha#209).
-    { label: 'Organização', path: 'organization', area: 'client', icon: Building2, resource: 'organization', action: 'edit', order: 20 },
-    { label: 'As minhas tarefas', path: 'tasks', area: 'client', icon: ListTodo, resource: 'task', order: 15 },
-    { label: 'Equipa', path: 'team', area: 'client', icon: Users, resource: 'member', order: 25 },
+    { label: 'Âmbito regulatório', shortLabel: 'Âmbito', path: 'organization/scope', area: 'client', icon: Scale, resource: 'organization', action: 'edit', order: 20 },
+    { label: 'Definições', path: 'organization', area: 'client', icon: Settings, resource: 'organization', action: 'edit', order: 80 },
+    { label: 'As minhas tarefas', shortLabel: 'Tarefas', path: 'tasks', area: 'client', icon: ListTodo, resource: 'task', order: 15, mobileOrder: 10 },
+    { label: 'Equipa', path: 'team', area: 'client', icon: Users, resource: 'member', order: 75 },
   ],
 })
