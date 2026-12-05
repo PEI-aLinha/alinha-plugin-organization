@@ -2,7 +2,7 @@ import { useEffect, useId, useRef, useState, type FormEvent } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import type { components } from '@alinha/api-client'
 import { ApiError, errorMessage, fieldErrors, useApiMutation } from '@alinha/plugin-sdk'
-import { Button, Field, Modal, Note, RadioGroup, TextInput, type RadioOption } from '@alinha/ui'
+import { Button, Field, Modal, Note, RadioGroup, TextInput, useToast, type RadioOption } from '@alinha/ui'
 import { NIS2_LABEL } from './labels'
 import type { Nis2Classification, Scope } from './scopeForm'
 import { focusFirstInvalid } from './focus'
@@ -62,11 +62,15 @@ export function QualificationModal({ current, suggested, onClose }: {
   useEffect(() => {
     if (failedSubmits > 0) focusFirstInvalid(formRef.current)
   }, [failedSubmits])
+  const toast = useToast()
   const save = useApiMutation<QualificationBody, Scope>({
     method: 'PUT',
     path: '/organization/scope/qualification',
     invalidates: [['organization', 'scope']],
-    onSuccess: () => onClose(),
+    onSuccess: () => {
+      toast.show('Qualificação do CNCS registada.', 'success')
+      onClose()
+    },
     onError: (error) => {
       const all = fieldErrors(error)
       const byField: Errors = {
