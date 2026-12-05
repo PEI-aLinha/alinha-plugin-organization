@@ -53,6 +53,35 @@ data class TaskCompleted(
 ) : DomainEvent
 
 /**
+ * The Designated Officer cancelled a task from the team page (organization#39): the work is no longer given to
+ * [assigneeId]. The plugin that owns the work ([type], [reference]) may react, e.g. take the question back.
+ */
+data class TaskCancelled(
+    override val tenantId: TenantId,
+    override val correlationId: UUID,
+    val taskId: UUID,
+    val type: String,
+    val reference: String,
+    val assigneeId: String,
+    override val occurredAt: Instant = Instant.now(),
+) : DomainEvent
+
+/**
+ * The Designated Officer asked [assigneeId] about an open task (organization#39): for a reminder e-mail. At most one
+ * a day per task. Ids only, like [TaskAssigned].
+ */
+data class TaskReminderRequested(
+    override val tenantId: TenantId,
+    override val correlationId: UUID,
+    val taskId: UUID,
+    val type: String,
+    val reference: String,
+    val assigneeId: String,
+    val dueDate: LocalDate?,
+    override val occurredAt: Instant = Instant.now(),
+) : DomainEvent
+
+/**
  * The new organization was given a consultant (FR04, organization#5), who can open it once their token is refreshed
  * (ADR 0002). Published once per organization, only when the assignment was made by the platform. [consultantId]
  * is the consultant's token `sub`: a consumer that needs a name or an email asks the core, never the event.
