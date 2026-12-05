@@ -7,7 +7,7 @@ import { QualificationModal, todayInLisbon } from './QualificationModal'
 
 const renderModal = (api: PluginHost['api'] = vi.fn() as unknown as PluginHost['api'], current = SCOPE_OFFICIAL.qualification) => {
   const onClose = vi.fn()
-  const view = renderWithHost(<QualificationModal current={current} suggested="important" onClose={onClose} />, { host: { api } })
+  const view = renderWithHost(<QualificationModal current={current} suggested="important" onClose={onClose} />, { host: { api }, toasts: true })
   return { ...view, onClose }
 }
 
@@ -65,6 +65,7 @@ describe('QualificationModal', () => {
     save()
 
     await waitFor(() => expect(onClose).toHaveBeenCalled())
+    expect(await screen.findByText('Qualificação do CNCS registada.')).toBeInTheDocument()
     expect(api).toHaveBeenCalledWith('/organization/scope/qualification', expect.objectContaining({ method: 'PUT' }))
     expect(bodyOf(api)).toEqual({ version: null, classification: 'essential', actDate: '2026-01-15', actReference: null })
   })

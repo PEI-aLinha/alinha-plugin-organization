@@ -50,11 +50,6 @@ data class OrganizationSummary(val id: UUID, val name: String)
 @RequestMapping("/api/organization")
 class OrganizationController(private val organizations: OrganizationService) {
 
-    /** Walking skeleton still used by the plugin page; remove with it when the wizard lands (organization#3). */
-    @RequiresPermission("session")
-    @GetMapping("/ping")
-    fun ping() = mapOf("plugin" to "organization", "status" to "ok")
-
     /** A new account registers its organization; the tenant is created here, so none is resolved (ADR 0004). */
     @TenantAgnostic
     @RequiresPermission("organization", "register")

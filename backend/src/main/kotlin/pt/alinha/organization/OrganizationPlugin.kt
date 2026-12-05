@@ -31,6 +31,7 @@ class OrganizationPlugin : AlinhaPlugin {
             "analyst" to setOf(SUMMARY, TASKS),
         ),
         nav = listOf(
+            // The same permission as the page (frontend `MANAGE`), so the menu never offers a page that refuses.
             NavEntry("Âmbito regulatório", "organization/scope", NavArea.CLIENT, resource = "organization", action = "edit", order = 20),
             NavEntry("As minhas tarefas", "tasks", NavArea.CLIENT, resource = "task", order = 15),
             NavEntry("Equipa", "team", NavArea.CLIENT, resource = "member", order = 75),

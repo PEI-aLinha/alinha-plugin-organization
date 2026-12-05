@@ -20,8 +20,8 @@ nav:              # menu entries; GET /api/plugins shows each one only to roles 
   - label: "Âmbito regulatório"
     path: organization/scope
     area: client
-    resource: organization
-    action: edit                 # checked as organization:edit: the analyst does not see it (alinha#209)
+    resource: organization       # checked as organization:edit, the permission the page itself needs (alinha#209)
+    action: edit
     order: 20
   - label: "As minhas tarefas"
     path: tasks
