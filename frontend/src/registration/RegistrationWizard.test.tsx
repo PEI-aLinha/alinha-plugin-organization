@@ -45,6 +45,16 @@ describe('RegistrationWizard', () => {
     expect(stepTitle()).toHaveTextContent('Empresa')
   })
 
+  it('sizes NIF and CAE to their digits, with an example in the field (organization#41)', () => {
+    renderWithHost(<RegistrationWizard />)
+
+    // 9 digits for the NIF plus two separators, which the server ignores ("509 180 027"); 5 for the CAE.
+    expect(screen.getByLabelText('NIF')).toHaveAttribute('maxLength', '11')
+    expect(screen.getByLabelText('NIF')).toHaveAttribute('placeholder', 'Ex.: 509 180 027')
+    expect(screen.getByLabelText('Código CAE principal')).toHaveAttribute('maxLength', '5')
+    expect(screen.getByLabelText('Código CAE principal')).toHaveAttribute('placeholder', 'Ex.: 29320')
+  })
+
   it('goes through every step to the summary, with the step in the URL', async () => {
     const { router } = renderWithHost(<RegistrationWizard />)
     fillCompany()

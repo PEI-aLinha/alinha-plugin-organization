@@ -10,7 +10,7 @@ import type { Scope } from './scopeForm'
 const returning = (scope: Scope) => vi.fn(async () => scope) as unknown as PluginHost['api']
 
 const renderPage = (api: PluginHost['api'], canEdit = true) =>
-  renderWithHost(<ScopePage />, { host: { api, can: (_resource, action = 'read') => action === 'read' || canEdit } })
+  renderWithHost(<ScopePage />, { toasts: true, host: { api, can: (_resource, action = 'read') => action === 'read' || canEdit } })
 
 describe('ScopePage', () => {
   it('shows a loading state while the scope is on its way', () => {

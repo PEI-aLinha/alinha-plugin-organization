@@ -60,7 +60,7 @@ function ProfileCard({ profile }: { profile: OrganizationProfile }) {
   const { address, contacts, permanentContact } = profile
   return (
     <Card>
-      <dl className="grid gap-x-8 gap-y-4 sm:grid-cols-2">
+      <dl className="grid gap-x-8 gap-y-4 md:grid-cols-2">
         <Field label="NIF">{groupDigits(profile.nif)}</Field>
         <Field label="CAE">{profile.cae}</Field>
         <Field label="Setor">{sectorLabel(profile.sector, profile.subsector)}</Field>
