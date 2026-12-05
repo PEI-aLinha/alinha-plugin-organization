@@ -22,6 +22,7 @@ import java.util.UUID
 private const val MEMBERS = "/api/organization/members"
 private const val INVITATIONS = "/api/organization/invitations"
 private const val ACCEPT = "/api/organization/invitations/accept"
+private const val PREVIEW = "/api/organization/invitations/preview"
 
 /** The team endpoints on the core's real TenantMembership, RBAC and tenant resolution; only Keycloak is a fake. */
 @SpringBootTest(classes = [OrganizationTestApplication::class])
@@ -92,6 +93,47 @@ class MembersIntegrationTest {
             jsonPath("$[1].role") { value("analyst") }
         }
         mvc.get(INVITATIONS) { header("Authorization", bearer("responsible", officer)) }.andExpect { jsonPath("$.length()") { value(0) } }
+    }
+
+    private fun preview(token: String, sub: String): ResultActionsDsl = mvc.post(PREVIEW) {
+        header("Authorization", bearer("registrant", sub))
+        contentType = MediaType.APPLICATION_JSON
+        content = """{"token": "$token"}"""
+    }
+
+    @Test
+    fun `the invitee sees who invited them before accepting, and nothing changes (organization#38)`() {
+        val sub = UUID.randomUUID().toString()
+        val (_, token) = issued("$sub@empresa.pt")
+
+        preview(token, sub).andExpect {
+            status { isOk() }
+            jsonPath("$.invitedByName") { value("Pessoa ${officer.take(4)}") }
+            jsonPath("$.expiresAt") { exists() }
+            jsonPath("$.organizationName") { isEmpty() }
+        }
+        mvc.get(INVITATIONS) { header("Authorization", bearer("responsible", officer)) }.andExpect { jsonPath("$.length()") { value(1) } }
+        accept(token, sub).andExpect { status { isNoContent() } }
+    }
+
+    @Test
+    fun `a preview for another email or an unknown token gives nothing away`() {
+        val (_, token) = issued("ana@empresa.pt")
+
+        preview(token, UUID.randomUUID().toString()).andExpect {
+            status { isForbidden() }
+            jsonPath("$.code") { value("INVITATION_FOR_ANOTHER_EMAIL") }
+            jsonPath("$.invitedByName") { doesNotExist() }
+        }
+        preview("nao-existe", UUID.randomUUID().toString()).andExpect {
+            status { isNotFound() }
+            jsonPath("$.code") { value("INVITATION_NOT_FOUND") }
+        }
+        mvc.post(PREVIEW) {
+            header("Authorization", bearer("analyst"))
+            contentType = MediaType.APPLICATION_JSON
+            content = """{"token": "$token"}"""
+        }.andExpect { status { isForbidden() } }
     }
 
     @Test
