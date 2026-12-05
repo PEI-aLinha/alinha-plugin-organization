@@ -161,7 +161,7 @@ export function ScopeQuestions({ scope, onSaved, onCancel }: { scope: Scope; onS
     <Card className="flex flex-col gap-6 px-6 py-6">
       <form ref={formRef} noValidate onSubmit={submit} className="flex flex-col gap-6">
         <Question n={1} title="O que a empresa faz">
-          <p className="text-[0.875rem] text-ink-soft">
+          <p className="text-[0.8125rem] text-ink-soft">
             Marque todas as atividades que a empresa faz. É isto, e não só o setor, que decide se a lei de cibersegurança se aplica.
           </p>
           <div role="group" aria-label="Atividades da empresa" className="flex flex-col gap-4"
