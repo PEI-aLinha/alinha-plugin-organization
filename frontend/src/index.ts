@@ -25,14 +25,15 @@ export default definePlugin({
       { path: 'invitation', handle: { title: 'Convite' }, Component: AcceptInvitationPage },
     ],
     client: [
-      { path: 'organization', handle: { title: 'Organização' }, Component: OrganizationPage },
-      { path: 'organization/scope', handle: { title: 'Âmbito regulatório' }, Component: ScopePage },
+      { path: 'organization', handle: { title: 'Organização', resource: 'organization', action: 'edit' }, Component: OrganizationPage },
+      { path: 'organization/scope', handle: { title: 'Âmbito regulatório', resource: 'organization', action: 'edit' }, Component: ScopePage },
       { path: 'tasks', handle: { title: 'As minhas tarefas', resource: 'task' }, Component: TasksPage },
       { path: 'team', handle: { title: 'Equipa', resource: 'member' }, Component: TeamPage },
     ],
   },
   nav: [
-    { label: 'Organização', path: 'organization', area: 'client', icon: Building2, order: 20 },
+    // `organization:edit` is held by the Designated Officer, not by the analyst (alinha#209).
+    { label: 'Organização', path: 'organization', area: 'client', icon: Building2, resource: 'organization', action: 'edit', order: 20 },
     { label: 'As minhas tarefas', path: 'tasks', area: 'client', icon: ListTodo, resource: 'task', order: 15 },
     { label: 'Equipa', path: 'team', area: 'client', icon: Users, resource: 'member', order: 25 },
   ],
