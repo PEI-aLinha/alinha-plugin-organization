@@ -12,6 +12,7 @@ import { REAUTHENTICATE_FAILED } from './messages'
 import { RegistrationDone } from './RegistrationDone'
 import { STEP_FIELDS } from './steps'
 import { Summary } from './Summary'
+import { tooManyAttemptsMessage, useRetryWait } from '../shared/retryWait'
 
 const AUTOSAVE_DELAY_MS = 400
 
@@ -96,6 +97,8 @@ function AccountRegistrationWizard({ userId, userName }: { userId: string; userN
         method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
       }),
   })
+  // After too many attempts, the button stays off until the server's Retry-After has passed (alinha#220).
+  const waitLeft = useRetryWait(register.error)
 
   // Expired drafts of any account in this browser go when the wizard opens, not only when their owner returns.
   useEffect(() => forgetExpired(), [])
@@ -197,6 +200,7 @@ function AccountRegistrationWizard({ userId, userName }: { userId: string; userN
 
   const index = stepIndex(step)
   const failure = register.isError ? describeFailure(register.error) : null
+  const waitMessage = tooManyAttemptsMessage(register.error, waitLeft)
   const StepFields = step === 'summary' ? null : STEP_FIELDS[step]
 
   return (
@@ -224,7 +228,9 @@ function AccountRegistrationWizard({ userId, userName }: { userId: string; userN
           : <Summary form={form} onEdit={goTo} />}
 
         {failure && 'message' in failure && (
-          <p role="alert" className="rounded-[10px] border border-danger px-3.5 py-2.5 text-sm font-semibold text-danger">{failure.message}</p>
+          <p role="alert" className="rounded-[10px] border border-danger px-3.5 py-2.5 text-sm font-semibold text-danger">
+            {waitMessage ?? failure.message}
+          </p>
         )}
         <p role="status" className="text-sm text-ink-soft empty:hidden">{notice}</p>
 
@@ -234,7 +240,7 @@ function AccountRegistrationWizard({ userId, userName }: { userId: string; userN
               Voltar
             </Button>
           )}
-          <Button type="submit" loading={register.isPending}>
+          <Button type="submit" loading={register.isPending} disabled={step === 'summary' && waitLeft > 0}>
             {step === 'summary' ? (register.isPending ? 'A registar…' : 'Registar organização') : 'Continuar'}
           </Button>
           <Button variant="link" className="sm:ml-auto" onClick={saveForLater} disabled={register.isPending}>
