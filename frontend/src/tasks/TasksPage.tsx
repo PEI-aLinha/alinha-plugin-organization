@@ -1,7 +1,8 @@
+import { useId } from 'react'
 import { Link } from 'react-router'
-import { CheckCircle2, ListTodo } from 'lucide-react'
+import { ArrowRight, CheckCircle2 } from 'lucide-react'
 import type { ApiResponse } from '@alinha/api-client'
-import { formatDate, useApiQuery } from '@alinha/plugin-sdk'
+import { formatDate, useApiQuery, useHost } from '@alinha/plugin-sdk'
 import { Badge, Card, EmptyState, ErrorState, PageHeader, SkeletonRows, buttonClass } from '@alinha/ui'
 import { ConsultantCard } from '../consultant/ConsultantCard'
 
@@ -14,12 +15,26 @@ export function isOverdue(task: Pick<Task, 'status' | 'dueDate'>, today = todayI
   return task.status === 'open' && task.dueDate != null && task.dueDate < today
 }
 
+/**
+ * The button of a task says what to do (organization#40), from the kind of work the owning plugin named
+ * (`<plugin>-<what>`). A kind not listed here keeps "Abrir".
+ */
+export function actionLabel(type: string): string {
+  if (type.startsWith('assessment-')) return 'Responder'
+  if (type.startsWith('code-repository-') || type.startsWith('external-surface-') || type.endsWith('-connect')) return 'Ligar'
+  if (type.startsWith('risk-assets-') || type.endsWith('-register')) return 'Registar'
+  return 'Abrir'
+}
+
 function todayInLisbon() {
   return new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Lisbon' }).format(new Date())
 }
 
 /** The signed-in member's tasks in this organization (organization#7): only their own. */
 export function TasksPage() {
+  const { user } = useHost()
+  // Greets the person, as in the prototype; without a session the page keeps its name.
+  const title = user?.name ? `Olá, ${user.name.trim().split(/\s+/)[0]}` : TITLE
   const tasks = useApiQuery<Task[]>(['organization', 'tasks', 'mine'], '/organization/tasks/mine')
 
   if (tasks.isPending) {
@@ -45,7 +60,7 @@ export function TasksPage() {
 
   return (
     <>
-      <PageHeader title={TITLE} subtitle={subtitle} />
+      <PageHeader title={title} subtitle={subtitle} />
       {open.length === 0 ? (
         <EmptyState icon={<CheckCircle2 className="size-5" aria-hidden />} title="Não tem tarefas por fazer">
           Quando lhe atribuírem trabalho, como responder a perguntas da avaliação, aparece aqui.
@@ -61,9 +76,10 @@ export function TasksPage() {
 }
 
 function TaskList({ label, tasks }: { label: string; tasks: Task[] }) {
+  const headingId = useId()
   return (
-    <section aria-label={label} className="mt-6">
-      <h2 className="mb-3 text-sm font-semibold">{label}</h2>
+    <section aria-labelledby={headingId} className="mt-6">
+      <h2 id={headingId} className="section-title mb-3">{label}</h2>
       <ul className="space-y-3">
         {tasks.map((task) => <TaskItem key={task.id} task={task} />)}
       </ul>
@@ -80,7 +96,7 @@ function TaskItem({ task }: { task: Task }) {
           <div className="min-w-0">
             {/* Named by the plugin that owns the work, so new kinds of work need no change here. */}
             <p className="text-xs text-muted">{task.typeLabel}</p>
-            <p className="font-medium break-words">{task.title}</p>
+            <p className="font-semibold break-words">{task.title}</p>
             <p className="mt-1 text-sm text-muted">
               {task.status === 'done'
                 ? `Concluída a ${formatDate(task.completedAt)}`
@@ -92,7 +108,7 @@ function TaskItem({ task }: { task: Task }) {
             {task.status === 'open' && task.link && (
               // `..` leaves this page's route: the link is relative to the client area (e.g. assessment/<id>).
               <Link to={`../${task.link}`} className={buttonClass({ variant: 'secondary' })}>
-                <ListTodo className="size-4" aria-hidden />Abrir
+                {actionLabel(task.type)}<ArrowRight className="size-4" aria-hidden />
               </Link>
             )}
           </div>

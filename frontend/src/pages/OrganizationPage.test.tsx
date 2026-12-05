@@ -68,7 +68,7 @@ describe('OrganizationPage', () => {
 
     fireEvent.click(await screen.findByRole('button', { name: 'Tentar de novo' }))
 
-    expect(await screen.findByText('509180027')).toBeInTheDocument()
+    expect(await screen.findByText('509 180 027')).toBeInTheDocument()
     expect(profileCalls(api)).toBe(2)
   })
 
@@ -81,6 +81,17 @@ describe('OrganizationPage', () => {
     expect(screen.getByText('Componentes Águeda, Lda.')).toBeInTheDocument()
     expect(screen.getByText('12 000')).toBeInTheDocument()
     expect(api).toHaveBeenCalledWith('/organization/profile', expect.objectContaining({ signal: expect.any(AbortSignal) }))
+  })
+
+  it('shows services, turnover and contacts, with NIF and phones grouped for reading (organization#40)', async () => {
+    renderPage(vi.fn(async () => PROFILE) as unknown as PluginHost['api'])
+
+    expect(await screen.findByText('509 180 027')).toBeInTheDocument()
+    expect(screen.getByText('Fabrico de componentes para a indústria automóvel.')).toBeInTheDocument()
+    expect(screen.getByText(/18\s500\s000,00\s€/)).toBeInTheDocument()
+    expect(screen.getByText(/234 600 120/)).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'geral@compagueda.pt' })).toHaveAttribute('href', 'mailto:geral@compagueda.pt')
+    expect(screen.getByText(/912 345 678/)).toBeInTheDocument()
   })
 
   it('links to the regulatory scope', async () => {
