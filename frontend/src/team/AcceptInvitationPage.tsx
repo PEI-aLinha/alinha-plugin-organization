@@ -50,7 +50,8 @@ export function AcceptInvitationPage() {
         </header>
         {error && <p role="alert" className="rounded-[10px] bg-risk-high px-3.5 py-2.5 text-[0.8125rem] font-semibold text-risk-high-ink">{error}</p>}
         <div>
-          <Button loading={accept.isPending} disabled={(accept.isSuccess && !refreshError) || waitLeft > 0}
+          {/* The wait is for accepting only: retrying the session refresh is not rate limited. */}
+          <Button loading={accept.isPending} disabled={(accept.isSuccess && !refreshError) || (!refreshError && waitLeft > 0)}
             onClick={() => (refreshError ? void retryRefresh() : accept.mutate({ token }))}>
             {refreshError ? 'Tentar de novo' : 'Aceitar convite'}
           </Button>
