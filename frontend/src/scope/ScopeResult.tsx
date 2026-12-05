@@ -16,7 +16,7 @@ function Findings({ findings }: { findings: Finding[] }) {
     <ul className="flex flex-col gap-2.5">
       {findings.map((f) => (
         <li key={f.id} className="flex flex-col gap-1">
-          <span className="flex flex-wrap items-start gap-2 text-[0.875rem] text-ink">
+          <span className="flex flex-wrap items-start gap-2 text-[0.9375rem] text-ink">
             <span>{f.explanation}</span>
             {f.review && <Badge tone="outline">O consultor confirma</Badge>}
           </span>
@@ -54,7 +54,7 @@ function FrameworkCard({ framework }: { framework: Framework }) {
           {APPLIES_LABEL[framework.applies]}
         </Badge>
       </header>
-      {info.summary && <p className="text-[0.875rem] text-ink-soft">{info.summary}</p>}
+      {info.summary && <p className="text-[0.9375rem] text-ink-soft">{info.summary}</p>}
       <Findings findings={framework.findings} />
     </Card>
   )
@@ -88,12 +88,12 @@ export function ScopeResult({ scope, canEdit, onEditAnswers, onRegisterQualifica
         </div>
         <h2 id={nis2TitleId} className="text-[2.125rem] font-extrabold title-tight max-md:text-[1.75rem]">{NIS2_LABEL[nis2.classification]}</h2>
         {official ? (
-          <p className="text-[0.875rem] font-semibold text-brand-soft">
+          <p className="text-[0.9375rem] font-semibold text-brand-soft">
             Atribuída pelo CNCS no Ato de Qualificação de {formatDate(official.actDate)}.
             {official.actReference && ` Referência: ${official.actReference}.`}
           </p>
         ) : (
-          <ul className="flex flex-col gap-1.5 text-[0.875rem] font-semibold text-brand-soft">
+          <ul className="flex flex-col gap-1.5 text-[0.9375rem] font-semibold text-brand-soft">
             {nis2Findings.map((f) => (
               <li key={f.id}>
                 {f.explanation}
@@ -115,7 +115,7 @@ export function ScopeResult({ scope, canEdit, onEditAnswers, onRegisterQualifica
       <Section title="O que isto significa">
         <ul className="flex flex-col gap-2">
           {NIS2_MEANING[nis2.classification].map((t) => (
-            <li key={t} className="flex items-start gap-2.5 text-[0.875rem] text-ink">
+            <li key={t} className="flex items-start gap-2.5 text-[0.9375rem] text-ink">
               <span aria-hidden className="mt-[7px] size-1.5 shrink-0 rounded-full bg-signal" />
               <span>{t}</span>
             </li>
@@ -131,7 +131,7 @@ export function ScopeResult({ scope, canEdit, onEditAnswers, onRegisterQualifica
           </ul>
         ) : (
           <div className="flex flex-col items-start gap-3">
-            <p className="text-[0.875rem] text-ink-soft">Responda às perguntas sobre a empresa para ver que leis se aplicam.</p>
+            <p className="text-[0.9375rem] text-ink-soft">Responda às perguntas sobre a empresa para ver que leis se aplicam.</p>
             {canEdit && <Button onClick={onEditAnswers}>Responder às perguntas</Button>}
           </div>
         )}
@@ -150,7 +150,7 @@ export function ScopeResult({ scope, canEdit, onEditAnswers, onRegisterQualifica
             <div><dt className="text-[0.8125rem] text-muted">Referência</dt><dd>{qualification.actReference ?? '—'}</dd></div>
           </dl>
         ) : (
-          <p className="text-[0.875rem] text-ink-soft">
+          <p className="text-[0.9375rem] text-ink-soft">
             Ainda não registou a qualificação oficial. Quando receber o Ato de Qualificação do CNCS, registe-o aqui: a
             classificação oficial passa a contar em vez da sugestão.
           </p>
