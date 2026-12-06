@@ -12,6 +12,13 @@ class OrganizationProblemsTest {
         ErrorResponseException(status).apply { body.setProperty("code", code) }
 
     @Test
+    fun `too many attempts are not called registrations, since accepting an invitation gets the same code`() {
+        val response = OrganizationProblems().core(coreRefusal(HttpStatus.TOO_MANY_REQUESTS, "TOO_MANY_REGISTRATIONS"))
+
+        assertThat(response.body?.detail).isEqualTo("Foram feitas demasiadas tentativas. Tente novamente mais tarde.")
+    }
+
+    @Test
     fun `an invitee who already has an organization is told in Portuguese, as a conflict`() {
         val response = OrganizationProblems().core(coreRefusal(HttpStatus.CONFLICT, "INVITEE_HAS_ORGANIZATION"))
 
