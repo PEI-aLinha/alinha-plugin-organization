@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { NIS2_LABEL, NIS2_MEANING, SECTION_TITLE } from './labels'
 import {
-  EMPTY_SCOPE_FORM, annexSection, fromAnswers, groupEntityTypes, toAnswersBody, validateScope,
+  EMPTY_SCOPE_FORM, SCOPE_STEPS, annexSection, fromAnswers, groupEntityTypes, stepOfField, toAnswersBody, validateScope,
+  validateStep,
   type Answers, type EntityTypeOption, type ScopeForm,
 } from './scopeForm'
 
@@ -23,7 +24,7 @@ const ANSWERS: Answers = {
 const COMPLETE: ScopeForm = {
   ...EMPTY_SCOPE_FORM,
   entityTypes: ['FOOD'],
-  publicBody: 'no', higherEducation: 'no', criticalEntity: 'no', significantImpact: 'no',
+  noSituation: true,
   processesPersonalData: 'yes', usesAiSystems: 'no', providesAiSystems: 'no',
 }
 
@@ -44,8 +45,9 @@ describe('fromAnswers', () => {
 
     expect(form.entityTypes).toEqual(['MOTOR_VEHICLE_MANUFACTURING'])
     expect(form.noEntityType).toBe(false)
-    expect(form.significantImpact).toBe('yes')
-    expect(form.publicBody).toBe('no')
+    expect(form.significantImpact).toBe(true)
+    expect(form.publicBody).toBe(false)
+    expect(form.noSituation).toBe(false)
     expect(form.balanceSheet).toBe('43000000')
     expect(form.processesPersonalData).toBe('yes')
     expect(form.regularOrRiskyProcessing).toBe(true)
@@ -57,6 +59,12 @@ describe('fromAnswers', () => {
     const form = fromAnswers({ ...ANSWERS, nis2: { ...ANSWERS.nis2, entityTypes: [] } })
 
     expect(form.noEntityType).toBe(true)
+  })
+
+  it('marks "no special situation" when saved answers have none', () => {
+    const form = fromAnswers({ ...ANSWERS, nis2: { ...ANSWERS.nis2, significantImpact: false } })
+
+    expect(form.noSituation).toBe(true)
   })
 })
 
@@ -71,14 +79,16 @@ describe('validateScope', () => {
     expect(validateScope({ ...COMPLETE, entityTypes: [], noEntityType: true }).entityTypes).toBeUndefined()
   })
 
+  it('requires a special situation or the explicit none', () => {
+    expect(validateScope({ ...COMPLETE, noSituation: false }).situations)
+      .toBe('Escolha as situações que se aplicam, ou indique que nenhuma se aplica.')
+    expect(validateScope({ ...COMPLETE, noSituation: false, criticalEntity: true }).situations).toBeUndefined()
+  })
+
   it('requires every yes/no question', () => {
-    const errors = validateScope({ ...EMPTY_SCOPE_FORM, noEntityType: true })
+    const errors = validateScope({ ...EMPTY_SCOPE_FORM, noEntityType: true, noSituation: true })
 
     expect(errors).toEqual({
-      publicBody: 'Escolha uma resposta.',
-      higherEducation: 'Escolha uma resposta.',
-      criticalEntity: 'Escolha uma resposta.',
-      significantImpact: 'Escolha uma resposta.',
       processesPersonalData: 'Escolha uma resposta.',
       usesAiSystems: 'Escolha uma resposta.',
       providesAiSystems: 'Escolha uma resposta.',
@@ -109,9 +119,27 @@ describe('validateScope', () => {
   })
 })
 
+describe('validateStep and stepOfField', () => {
+  it('checks only the questions of one step', () => {
+    const errors = validateStep('situations', { ...EMPTY_SCOPE_FORM, balanceSheet: 'x' })
+
+    expect(Object.keys(errors).sort()).toEqual(['balanceSheet', 'situations'])
+    expect(validateStep('activities', COMPLETE)).toEqual({})
+  })
+
+  it('puts every question in exactly one step, in the order they are asked', () => {
+    expect(SCOPE_STEPS.map((s) => s.id)).toEqual(['activities', 'situations', 'personalData', 'ai'])
+    expect(stepOfField('entityTypes')).toBe('activities')
+    expect(stepOfField('situations')).toBe('situations')
+    expect(stepOfField('balanceSheet')).toBe('situations')
+    expect(stepOfField('processesPersonalData')).toBe('personalData')
+    expect(stepOfField('providesAiSystems')).toBe('ai')
+  })
+})
+
 describe('toAnswersBody', () => {
   it('sends the answers with the version', () => {
-    const body = toAnswersBody({ ...COMPLETE, significantImpact: 'yes', regularOrRiskyProcessing: true }, 2)
+    const body = toAnswersBody({ ...COMPLETE, noSituation: false, significantImpact: true, regularOrRiskyProcessing: true }, 2)
 
     expect(body).toEqual({
       version: 2,
