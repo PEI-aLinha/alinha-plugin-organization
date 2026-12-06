@@ -4,6 +4,7 @@ import { ArrowRight, CheckCircle2 } from 'lucide-react'
 import type { ApiResponse } from '@alinha/api-client'
 import { errorMessage, formatDate, useApiMutation, useApiQuery, useHost } from '@alinha/plugin-sdk'
 import { Badge, Button, Card, EmptyState, ErrorState, PageHeader, SkeletonRows, buttonClass, useToast } from '@alinha/ui'
+import { ConsultantCard } from '../consultant/ConsultantCard'
 
 type Task = ApiResponse<'/api/organization/tasks/mine'>[number]
 
@@ -68,6 +69,8 @@ export function TasksPage() {
         <TaskList label="Por fazer" tasks={open} />
       )}
       {done.length > 0 && <TaskList label="Concluídas" tasks={done} />}
+      {/* Analysts have no organization page: here they find who to call in an emergency (FR34). */}
+      <ConsultantCard className="mt-8 max-w-md" />
     </>
   )
 }

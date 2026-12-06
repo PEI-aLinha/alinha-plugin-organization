@@ -40,10 +40,13 @@ import pt.alinha.core.tenant.internal.TenantResolutionInterceptor
 import pt.alinha.core.tenant.internal.TenantWebConfig
 import pt.alinha.core.tenant.AssignedConsultant
 import pt.alinha.core.tenant.ConsultantAssignment
+import pt.alinha.core.tenant.ConsultantContact
+import pt.alinha.core.tenant.ConsultantContacts
 import pt.alinha.core.tenant.TenantContext
 import pt.alinha.organization.OrganizationPlugin
 import pt.alinha.organization.events.ConsultantAssigned
 import pt.alinha.organization.internal.persistence.OrganizationProfileRepository
+import pt.alinha.organization.internal.web.ConsultantsController
 import pt.alinha.organization.internal.web.MembersController
 import pt.alinha.organization.internal.web.OrganizationController
 import pt.alinha.organization.internal.web.OrganizationProblems
@@ -115,6 +118,22 @@ class FakeIdentityDirectory : IdentityDirectory {
     }
 
     override fun revokeTenant(subject: String, tenantId: TenantId) = Unit
+}
+
+/**
+ * Each organization's consultants as the identity provider would list them, answered for the current organization
+ * only (as the core reads its group); settable per test, and can be told to fail like the identity provider.
+ */
+class FakeConsultantContacts(private val tenants: TenantContext) : ConsultantContacts {
+    val listed: MutableMap<TenantId, List<ConsultantContact>> = Collections.synchronizedMap(mutableMapOf())
+    @Volatile var fail = false
+
+    override fun consultantEmails() = consultants().mapNotNull { c -> c.email?.let { c.subject to it } }.toMap()
+
+    override fun consultants(): List<ConsultantContact> {
+        if (fail) throw ErrorResponseException(HttpStatus.SERVICE_UNAVAILABLE)
+        return listed[tenants.current()].orEmpty()
+    }
 }
 
 /**
@@ -197,6 +216,7 @@ class ConsultantAssignedCollector {
     TaskService::class, TaskController::class,
     AsyncListenersConfig::class, ConsultantAssignmentListener::class,
     TenantMembershipService::class, MembersService::class, MembersController::class,
+    ConsultantsService::class, ConsultantsController::class,
 )
 class OrganizationTestApplication {
     @Bean
@@ -207,6 +227,9 @@ class OrganizationTestApplication {
 
     @Bean
     fun consultantAssignment(tenants: TenantContext) = FakeConsultantAssignment(tenants)
+
+    @Bean
+    fun consultantContacts(tenants: TenantContext) = FakeConsultantContacts(tenants)
 
     @Bean
     fun consultantAssignedEvents() = ConsultantAssignedCollector()

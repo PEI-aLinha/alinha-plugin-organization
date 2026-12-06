@@ -27,7 +27,15 @@ const PROFILE: OrganizationProfile = {
   updatedAt: '2026-11-01T10:00:00Z',
 }
 
-const renderPage = (api: PluginHost['api']) => renderWithHost(<OrganizationPage />, { host: { api } })
+/** Calls for the profile only: the page also asks for the consultant's card (organization#36). */
+const profileCalls = (api: PluginHost['api']) =>
+  (api as unknown as ReturnType<typeof vi.fn>).mock.calls.filter(([path]) => path === '/organization/profile').length
+
+/** The consultant's card on the page gets no consultant, so each test's `api` only has to answer for the profile. */
+const withoutConsultants = (api: PluginHost['api']) =>
+  ((path: string, init?: RequestInit) => (path === '/organization/consultants' ? Promise.resolve([]) : api(path, init))) as PluginHost['api']
+
+const renderPage = (api: PluginHost['api']) => renderWithHost(<OrganizationPage />, { host: { api: withoutConsultants(api) } })
 
 describe('OrganizationPage', () => {
   it('shows a loading state while the profile is on its way', () => {
@@ -65,7 +73,7 @@ describe('OrganizationPage', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Tentar de novo' }))
 
     expect(await screen.findByText('509 180 027')).toBeInTheDocument()
-    expect(api).toHaveBeenCalledTimes(2)
+    expect(profileCalls(api)).toBe(2)
   })
 
   it('shows the profile with the sector label instead of its id', async () => {
@@ -121,7 +129,7 @@ describe('OrganizationPage', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Guardar' }))
 
     expect(await screen.findByText('Indique só o domínio, por exemplo empresa.pt.')).toBeInTheDocument()
-    expect(api).toHaveBeenCalledTimes(1)
+    expect(profileCalls(api)).toBe(1)
   })
 
   it('shows the server message for a shared domain', async () => {
@@ -142,7 +150,7 @@ describe('OrganizationPage', () => {
 
   it('shows the domain without a change link to someone who cannot edit', async () => {
     const api = vi.fn(async () => ({ ...PROFILE, domain: 'compagueda.pt' })) as unknown as PluginHost['api']
-    renderWithHost(<OrganizationPage />, { host: { api, can: () => false } })
+    renderWithHost(<OrganizationPage />, { host: { api: withoutConsultants(api), can: () => false } })
 
     expect(await screen.findByText('compagueda.pt')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /domínio/ })).not.toBeInTheDocument()
