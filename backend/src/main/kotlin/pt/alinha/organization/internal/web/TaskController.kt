@@ -1,7 +1,15 @@
 package pt.alinha.organization.internal.web
 
+import com.fasterxml.jackson.annotation.JsonProperty
+import org.springframework.http.HttpStatus
+import org.springframework.web.bind.annotation.DeleteMapping
 import org.springframework.web.bind.annotation.GetMapping
+import org.springframework.web.bind.annotation.PatchMapping
+import org.springframework.web.bind.annotation.PathVariable
+import org.springframework.web.bind.annotation.PostMapping
+import org.springframework.web.bind.annotation.RequestBody
 import org.springframework.web.bind.annotation.RequestMapping
+import org.springframework.web.bind.annotation.ResponseStatus
 import org.springframework.web.bind.annotation.RestController
 import pt.alinha.core.access.RequiresPermission
 import pt.alinha.organization.api.TaskView
@@ -31,8 +39,15 @@ private fun TaskView.toResponse() =
     TaskResponse(id, type, typeLabel, reference, title, link, assigneeId, dueDate, status.name.lowercase(), assignedAt, completedAt)
 
 /**
- * The caller's own tasks in the current organization (organization#7). Only the caller's: a member never sees
- * another member's tasks here. Tasks are created and closed by other plugins through TaskApi.
+ * `PATCH /tasks/{taskId}`: the new due date, or null to remove it. The key is required, so a body without it (`{}`)
+ * is refused instead of silently removing the due date.
+ */
+data class TaskUpdate(@param:JsonProperty(required = true) val dueDate: LocalDate?)
+
+/**
+ * The caller's own tasks in the current organization (organization#7): only the caller's, a member never sees
+ * another member's tasks there. The Designated Officer also manages every task from the team page (organization#39):
+ * list, new due date, cancel and remind (`task:manage`). Tasks are created by other plugins through TaskApi.
  */
 @RestController
 @RequestMapping("/api/organization/tasks")
@@ -42,4 +57,26 @@ class TaskController(private val tasks: TaskService) {
     @RequiresPermission("task", "read")
     @GetMapping("/mine")
     fun mine(principal: Principal): List<TaskResponse> = tasks.mine(principal.name).map { it.toResponse() }
+
+    /** "Marcar como feita": only the assignee, on their own task. */
+    @RequiresPermission("task", "read")
+    @PostMapping("/{taskId}/complete")
+    fun complete(@PathVariable taskId: UUID, principal: Principal): TaskResponse = tasks.completeOwn(taskId, principal.name).toResponse()
+
+    @RequiresPermission("task", "manage")
+    @GetMapping
+    fun all(): List<TaskResponse> = tasks.all().map { it.toResponse() }
+
+    @RequiresPermission("task", "manage")
+    @PatchMapping("/{taskId}")
+    fun update(@PathVariable taskId: UUID, @RequestBody body: TaskUpdate): TaskResponse = tasks.changeDueDate(taskId, body.dueDate).toResponse()
+
+    @RequiresPermission("task", "manage")
+    @DeleteMapping("/{taskId}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    fun cancel(@PathVariable taskId: UUID) = tasks.cancel(taskId)
+
+    @RequiresPermission("task", "manage")
+    @PostMapping("/{taskId}/remind")
+    fun remind(@PathVariable taskId: UUID): TaskResponse = tasks.remind(taskId).toResponse()
 }
