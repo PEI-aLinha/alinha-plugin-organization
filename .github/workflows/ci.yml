@@ -19,11 +19,9 @@ jobs:
       plugin-path: plugins/feature/organization
       gradle-project: organization
       npm-package: "@alinha/plugin-organization"
-      # Coordinated change with the main repo's feat/21-legal-assistant (alinha#277) plus
-      # feat/36-consultant-card (alinha#329), which this plugin already needs: the integration branch has
-      # both, and goes back to main once they merge. The workflow itself stays @main: the steps that
-      # receive the tokens are the reviewed ones.
-      main-ref: feat/21-legal-assistant-integration
+      # Coordinated change with the main repo's feat/21-legal-assistant (alinha#277): back to main once it
+      # merges. The workflow itself stays @main: the steps that receive the tokens are the reviewed ones.
+      main-ref: feat/21-legal-assistant
     secrets:
       ALINHA_READ_TOKEN: ${{ secrets.ALINHA_READ_TOKEN }}   # private repos only
       SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
