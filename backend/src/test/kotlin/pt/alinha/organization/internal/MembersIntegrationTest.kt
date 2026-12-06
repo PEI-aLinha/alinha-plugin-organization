@@ -44,6 +44,7 @@ class MembersIntegrationTest {
     @Autowired private lateinit var directory: FakeIdentityMembership
     @Autowired private lateinit var jdbc: JdbcTemplate
     @Autowired private lateinit var users: FakeUserDirectory
+    @Autowired private lateinit var identity: FakeIdentityDirectory
 
     private var tenant = UUID.randomUUID()
     private lateinit var officer: String
@@ -72,6 +73,31 @@ class MembersIntegrationTest {
         header("Authorization", bearer("registrant", sub))
         contentType = MediaType.APPLICATION_JSON
         content = """{"token": "$token"}"""
+    }
+
+    private fun freshNif(): String {
+        val base = (10_000_000 + (Math.random() * 89_999_999).toInt()).toString()
+        val sum = base.mapIndexed { i, c -> c.digitToInt() * (9 - i) }.sum()
+        val rest = sum % 11
+        return base + (if (rest < 2) 0 else 11 - rest)
+    }
+
+    /** Registers an organization called [name] through the API and returns its tenant, where its profile lives. */
+    private fun registered(name: String): UUID {
+        val founder = UUID.randomUUID().toString()
+        mvc.post("/api/organization/registration") {
+            header("Authorization", "Bearer registrant.$founder")
+            contentType = MediaType.APPLICATION_JSON
+            content = """
+                {"name": "$name", "nif": "${freshNif()}", "cae": "29320", "sector": "industria",
+                 "subsector": "automoveis", "services": "Fabrico de componentes para a indústria automóvel.",
+                 "employees": 120, "turnover": 18500000,
+                 "address": {"street": "Rua da Zona Industrial, 45", "postalCode": "3750-750", "city": "Águeda"},
+                 "contacts": {"phone": "234600120", "email": "geral@compagueda.pt"},
+                 "permanentContact": {"name": "Rui Santos", "phone": "912345678"}}
+            """.trimIndent()
+        }.andExpect { status { isCreated() } }
+        return identity.assigned.last { it.first == founder }.second.value
     }
 
     private fun issued(email: String): Pair<String, String> {
@@ -122,6 +148,32 @@ class MembersIntegrationTest {
         }
         mvc.get(INVITATIONS) { header("Authorization", bearer("responsible", officer)) }.andExpect { jsonPath("$.length()") { value(1) } }
         accept(token, sub).andExpect { status { isNoContent() } }
+    }
+
+    @Test
+    fun `the preview names the inviting organization, read as that organization`() {
+        registered("Outra Empresa, S.A.")
+        tenant = registered("Componentes Águeda, Lda.")
+        directory.add(officer, TenantId(tenant), "responsible")
+        val sub = UUID.randomUUID().toString()
+        val (_, token) = issued("$sub@empresa.pt")
+
+        preview(token, sub).andExpect {
+            status { isOk() }
+            jsonPath("$.organizationName") { value("Componentes Águeda, Lda.") }
+        }
+    }
+
+    @Test
+    fun `another organization's profile never shows in the preview`() {
+        registered("Outra Empresa, S.A.")
+        val sub = UUID.randomUUID().toString()
+        val (_, token) = issued("$sub@empresa.pt")
+
+        preview(token, sub).andExpect {
+            status { isOk() }
+            jsonPath("$.organizationName") { isEmpty() }
+        }
     }
 
     @Test
