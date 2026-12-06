@@ -13,6 +13,9 @@ import pt.alinha.organization.internal.InvalidOrganizationException
 import pt.alinha.organization.internal.NifAlreadyRegisteredException
 import pt.alinha.organization.internal.OrganizationNotRegisteredException
 import pt.alinha.organization.internal.StaleVersionException
+import pt.alinha.organization.internal.TaskAlreadyDoneException
+import pt.alinha.organization.internal.TaskNotFoundException
+import pt.alinha.organization.internal.TaskRemindedRecentlyException
 import tools.jackson.core.JacksonException
 
 private val CORE_MESSAGES = mapOf(
@@ -72,6 +75,18 @@ class OrganizationProblems {
     @ExceptionHandler
     fun notRegistered(e: OrganizationNotRegisteredException) =
         problem(HttpStatus.NOT_FOUND, "ORGANIZATION_NOT_REGISTERED", "A organização ainda não foi registada.")
+
+    @ExceptionHandler
+    fun taskNotFound(e: TaskNotFoundException) =
+        problem(HttpStatus.NOT_FOUND, "TASK_NOT_FOUND", "Esta tarefa já não existe. Recarregue a página.")
+
+    @ExceptionHandler
+    fun taskDone(e: TaskAlreadyDoneException) =
+        problem(HttpStatus.CONFLICT, "TASK_ALREADY_DONE", "Esta tarefa já foi concluída.")
+
+    @ExceptionHandler
+    fun remindedRecently(e: TaskRemindedRecentlyException) =
+        problem(HttpStatus.CONFLICT, "TASK_REMINDED_RECENTLY", "Já lembrou esta pessoa hoje. Pode voltar a lembrar amanhã.")
 
     @ExceptionHandler(StaleVersionException::class, ObjectOptimisticLockingFailureException::class)
     fun stale() = problem(
