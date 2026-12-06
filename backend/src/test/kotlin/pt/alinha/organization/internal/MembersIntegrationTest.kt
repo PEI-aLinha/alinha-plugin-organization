@@ -2,11 +2,13 @@ package pt.alinha.organization.internal
 
 import com.jayway.jsonpath.JsonPath
 import org.assertj.core.api.Assertions.assertThat
+import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc
+import org.springframework.http.HttpStatus
 import org.springframework.http.MediaType
 import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.test.context.DynamicPropertyRegistry
@@ -16,6 +18,7 @@ import org.springframework.test.web.servlet.ResultActionsDsl
 import org.springframework.test.web.servlet.delete
 import org.springframework.test.web.servlet.get
 import org.springframework.test.web.servlet.post
+import org.springframework.web.ErrorResponseException
 import pt.alinha.pluginapi.TenantId
 import java.util.UUID
 
@@ -51,6 +54,9 @@ class MembersIntegrationTest {
         officer = UUID.randomUUID().toString()
         directory.add(officer, TenantId(tenant), "responsible")
     }
+
+    @AfterEach
+    fun resetNames() = users.reset()
 
     private fun bearer(role: String, sub: String = UUID.randomUUID().toString()) =
         if (role == "registrant") "Bearer registrant.$sub" else "Bearer $role.$sub.$tenant"
@@ -106,10 +112,11 @@ class MembersIntegrationTest {
     fun `the invitee sees who invited them before accepting, and nothing changes (organization#38)`() {
         val sub = UUID.randomUUID().toString()
         val (_, token) = issued("$sub@empresa.pt")
+        users.names[officer] = "Rui Santos"
 
         preview(token, sub).andExpect {
             status { isOk() }
-            jsonPath("$.invitedByName") { value("Pessoa ${officer.take(4)}") }
+            jsonPath("$.invitedByName") { value("Rui Santos") }
             jsonPath("$.expiresAt") { exists() }
             jsonPath("$.organizationName") { isEmpty() }
         }
@@ -121,16 +128,13 @@ class MembersIntegrationTest {
     fun `the preview still answers without the inviter's name when the identity provider is down`() {
         val sub = UUID.randomUUID().toString()
         val (_, token) = issued("$sub@empresa.pt")
-        users.fail = true
+        users.names[officer] = "Rui Santos"
+        users.failWith = ErrorResponseException(HttpStatus.SERVICE_UNAVAILABLE)
 
-        try {
-            preview(token, sub).andExpect {
-                status { isOk() }
-                jsonPath("$.invitedByName") { isEmpty() }
-                jsonPath("$.expiresAt") { exists() }
-            }
-        } finally {
-            users.fail = false
+        preview(token, sub).andExpect {
+            status { isOk() }
+            jsonPath("$.invitedByName") { isEmpty() }
+            jsonPath("$.expiresAt") { exists() }
         }
     }
 

@@ -83,20 +83,24 @@ class FakeIdentityMembership : IdentityMembership {
 }
 
 /**
- * Names the members of the current organization from [FakeIdentityMembership]; anyone else is removed, as the core's
- * directory does. Can be told to fail like the identity provider.
+ * Names whoever [names] knows and anyone else as removed, as the core's directory answers for a deleted account or one
+ * unrelated to the current organization. [failWith] makes it throw, like the identity provider (503) or with any other
+ * error. One instance serves every test class in the context: tests that change it call [reset] afterwards.
  */
-class FakeUserDirectory(private val members: FakeIdentityMembership, private val tenants: TenantContext) : UserDirectory {
-    @Volatile var fail = false
+class FakeUserDirectory : UserDirectory {
+    val names: MutableMap<String, String> = Collections.synchronizedMap(mutableMapOf())
+    @Volatile var failWith: RuntimeException? = null
 
     override fun names(subjects: Collection<String>): Map<String, DisplayName> {
-        if (fail) throw ErrorResponseException(HttpStatus.SERVICE_UNAVAILABLE)
-        val current = tenants.current()
+        failWith?.let { throw it }
         return subjects.associateWith { subject ->
-            members.members(current).firstOrNull { it.subject == subject }?.name
-                ?.let { DisplayName(it, DisplayNameKind.PERSON) }
-                ?: DisplayName("Utilizador removido", DisplayNameKind.REMOVED)
+            names[subject]?.let { DisplayName(it, DisplayNameKind.PERSON) } ?: DisplayName("Utilizador removido", DisplayNameKind.REMOVED)
         }
+    }
+
+    fun reset() {
+        names.clear()
+        failWith = null
     }
 }
 
@@ -199,7 +203,7 @@ class OrganizationTestApplication {
     fun identityDirectory() = FakeIdentityDirectory()
 
     @Bean
-    fun userDirectory(members: FakeIdentityMembership, tenants: TenantContext) = FakeUserDirectory(members, tenants)
+    fun userDirectory() = FakeUserDirectory()
 
     @Bean
     fun consultantAssignment(tenants: TenantContext) = FakeConsultantAssignment(tenants)
