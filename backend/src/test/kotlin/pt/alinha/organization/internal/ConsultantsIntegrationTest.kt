@@ -59,6 +59,21 @@ class ConsultantsIntegrationTest {
     }
 
     @Test
+    fun `an organization never sees another organization's consultants`() {
+        val other = UUID.randomUUID()
+        contacts.listed[TenantId(other)] = listOf(ConsultantContact("joao", "joao@consultora.pt", "934567890"))
+        users.names["joao"] = "João Lopes"
+
+        mvc.get(CONSULTANTS) { header("Authorization", bearer("responsible")) }.andExpect {
+            status { isOk() }
+            jsonPath("$.length()") { value(0) }
+        }
+        mvc.get(CONSULTANTS) { header("Authorization", "Bearer responsible.${UUID.randomUUID()}.$other") }.andExpect {
+            jsonPath("$[0].name") { value("João Lopes") }
+        }
+    }
+
+    @Test
     fun `no consultant yet is an empty list`() {
         mvc.get(CONSULTANTS) { header("Authorization", bearer("responsible")) }.andExpect {
             status { isOk() }
