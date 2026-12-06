@@ -50,6 +50,11 @@ import pt.alinha.organization.internal.web.OrganizationProblems
 import pt.alinha.organization.internal.web.ScopeController
 import pt.alinha.organization.internal.web.TaskController
 import pt.alinha.pluginapi.TenantId
+import org.springframework.http.HttpStatus
+import org.springframework.web.ErrorResponseException
+import pt.alinha.core.identity.DisplayName
+import pt.alinha.core.identity.DisplayNameKind
+import pt.alinha.core.identity.UserDirectory
 import java.util.Collections
 import java.util.concurrent.atomic.AtomicInteger
 
@@ -75,6 +80,28 @@ class FakeIdentityMembership : IdentityMembership {
     override fun members(tenantId: TenantId) = accounts.values.filter { tenantOf[it.subject] == tenantId }
 
     override fun endSessions(subject: String) = Unit
+}
+
+/**
+ * Names whoever [names] knows and anyone else as removed, as the core's directory answers for a deleted account or one
+ * unrelated to the current organization. [failWith] makes it throw, like the identity provider (503) or with any other
+ * error. One instance serves every test class in the context: tests that change it call [reset] afterwards.
+ */
+class FakeUserDirectory : UserDirectory {
+    val names: MutableMap<String, String> = Collections.synchronizedMap(mutableMapOf())
+    @Volatile var failWith: RuntimeException? = null
+
+    override fun names(subjects: Collection<String>): Map<String, DisplayName> {
+        failWith?.let { throw it }
+        return subjects.associateWith { subject ->
+            names[subject]?.let { DisplayName(it, DisplayNameKind.PERSON) } ?: DisplayName("Utilizador removido", DisplayNameKind.REMOVED)
+        }
+    }
+
+    fun reset() {
+        names.clear()
+        failWith = null
+    }
 }
 
 /** Records assignments instead of calling Keycloak; can be told to fail. */
@@ -174,6 +201,9 @@ class ConsultantAssignedCollector {
 class OrganizationTestApplication {
     @Bean
     fun identityDirectory() = FakeIdentityDirectory()
+
+    @Bean
+    fun userDirectory() = FakeUserDirectory()
 
     @Bean
     fun consultantAssignment(tenants: TenantContext) = FakeConsultantAssignment(tenants)

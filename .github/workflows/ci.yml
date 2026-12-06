@@ -20,7 +20,7 @@ jobs:
       gradle-project: organization
       npm-package: "@alinha/plugin-organization"
       # Coordinated change with the main repo's branch of the same name: back to main before merging.
-      main-ref: feat/39-team-tasks
+      main-ref: feat/38-invitation-preview
     secrets:
       ALINHA_READ_TOKEN: ${{ secrets.ALINHA_READ_TOKEN }}   # private repos only
       SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}

@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { useQuery } from '@tanstack/react-query'
 import { useLocation } from 'react-router'
 import { MailOpen } from 'lucide-react'
 import { ApiError, errorMessage, useApiMutation, useHost } from '@alinha/plugin-sdk'
@@ -15,6 +16,7 @@ export function AcceptInvitationPage() {
   const { reauthenticate } = useHost()
   const token = safeDecode(hash.replace(/^#/, '')).trim()
   const [refreshError, setRefreshError] = useState<unknown>(null)
+  const preview = useInvitationPreview(token)
   const accept = useApiMutation<{ token: string }, void>({
     path: '/organization/invitations/accept',
     onSuccess: async () => {
@@ -40,8 +42,7 @@ export function AcceptInvitationPage() {
         <header className="flex flex-col gap-2">
           <h1 className="text-[1.875rem] font-extrabold title-tight">Juntar-se à equipa</h1>
           <p className="text-[1rem] text-ink-soft">
-            Foi convidado para trabalhar como analista numa organização no aLinha. Como analista, vê só as tarefas
-            que lhe forem atribuídas.
+            {invitationText(preview.data)} Como analista, vê só as tarefas que lhe forem atribuídas.
           </p>
         </header>
         {error && <p role="alert" className="rounded-[10px] bg-risk-high px-3.5 py-2.5 text-[0.8125rem] font-semibold text-risk-high-ink">{error}</p>}
@@ -66,6 +67,36 @@ export function AcceptInvitationPage() {
 
   // Only the content: the shell's onboarding layout draws the logo, the <main id="conteudo"> and the skip link (#38).
   return <div className="mx-auto flex w-full max-w-[640px] flex-col gap-7">{content}</div>
+}
+
+type InvitationPreview = { organizationName: string | null; invitedByName: string | null; expiresAt: string }
+
+/**
+ * Who invited the person and to which organization (organization#38). The token goes in the body, never in the URL,
+ * but it is part of the query key: another invitation link in the same session must not show the first organization.
+ * A failure here is not shown: the page falls back to a generic sentence, and accepting gives the real reason.
+ */
+function useInvitationPreview(token: string) {
+  const { api } = useHost()
+  return useQuery<InvitationPreview>({
+    queryKey: ['organization', 'invitation-preview', token],
+    enabled: !!token,
+    retry: false,
+    staleTime: Infinity,
+    queryFn: () => api<InvitationPreview>('/organization/invitations/preview', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ token }),
+    }),
+  })
+}
+
+/** "Rui Santos convidou-o para trabalhar como analista na Componentes Águeda, Lda., no aLinha." with what is known. */
+export function invitationText(preview: InvitationPreview | undefined): string {
+  const where = preview?.organizationName ? `na ${preview.organizationName}` : 'numa organização'
+  return preview?.invitedByName
+    ? `${preview.invitedByName} convidou-o para trabalhar como analista ${where}, no aLinha.`
+    : `Foi convidado para trabalhar como analista ${where}, no aLinha.`
 }
 
 /**
