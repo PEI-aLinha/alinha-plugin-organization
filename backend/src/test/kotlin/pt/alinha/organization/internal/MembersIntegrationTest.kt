@@ -40,6 +40,7 @@ class MembersIntegrationTest {
     @Autowired private lateinit var mvc: MockMvc
     @Autowired private lateinit var directory: FakeIdentityMembership
     @Autowired private lateinit var jdbc: JdbcTemplate
+    @Autowired private lateinit var users: FakeUserDirectory
 
     private var tenant = UUID.randomUUID()
     private lateinit var officer: String
@@ -114,6 +115,23 @@ class MembersIntegrationTest {
         }
         mvc.get(INVITATIONS) { header("Authorization", bearer("responsible", officer)) }.andExpect { jsonPath("$.length()") { value(1) } }
         accept(token, sub).andExpect { status { isNoContent() } }
+    }
+
+    @Test
+    fun `the preview still answers without the inviter's name when the identity provider is down`() {
+        val sub = UUID.randomUUID().toString()
+        val (_, token) = issued("$sub@empresa.pt")
+        users.fail = true
+
+        try {
+            preview(token, sub).andExpect {
+                status { isOk() }
+                jsonPath("$.invitedByName") { isEmpty() }
+                jsonPath("$.expiresAt") { exists() }
+            }
+        } finally {
+            users.fail = false
+        }
     }
 
     @Test
