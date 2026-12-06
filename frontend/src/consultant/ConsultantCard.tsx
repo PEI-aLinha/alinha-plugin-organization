@@ -2,6 +2,7 @@ import { useId } from 'react'
 import { Mail, Phone } from 'lucide-react'
 import { useApiQuery } from '@alinha/plugin-sdk'
 import { Avatar, Card, cn, Eyebrow, initialsOf, Skeleton } from '@alinha/ui'
+import { groupDigits, telHref } from '../format'
 
 /** One consultant as `GET /api/organization/consultants` answers (organization#36). */
 export interface Consultant {
@@ -9,11 +10,6 @@ export interface Consultant {
   email: string | null
   emergencyPhone: string | null
 }
-
-const NINE_DIGITS = /^\d{9}$/
-const groupPhone = (phone: string) => (NINE_DIGITS.test(phone) ? phone.replace(/(\d{3})(\d{3})(\d{3})/, '$1 $2 $3') : phone)
-/** A Portuguese 9-digit number dials with +351; anything else is dialled as written. */
-const telHref = (phone: string) => `tel:${NINE_DIGITS.test(phone) ? `+351${phone}` : phone}`
 
 /**
  * The organization's consultant (US01), with the phone to call in an emergency (FR34). Shown to every member: in an
@@ -60,7 +56,7 @@ export function ConsultantCard({ className }: { className?: string }) {
         )}
         {consultant.emergencyPhone && (
           <a href={telHref(consultant.emergencyPhone)} className="flex items-center gap-2 font-semibold text-brand hover:underline">
-            <Phone className="size-4 shrink-0" aria-hidden />{groupPhone(consultant.emergencyPhone)}
+            <Phone className="size-4 shrink-0" aria-hidden />{groupDigits(consultant.emergencyPhone)}
             <span className="font-normal text-ink-soft">· também para emergências</span>
           </a>
         )}

@@ -24,6 +24,12 @@ describe('ConsultantCard (organization#36)', () => {
     expect(api).toHaveBeenCalledWith('/organization/consultants', expect.anything())
   })
 
+  it.each(['912 345 678', '912.345.678', '912-345-678'])('groups and dials %s as a Portuguese number', async (phone) => {
+    render([{ name: 'Marta Costa', email: null, emergencyPhone: phone }])
+
+    expect(await screen.findByRole('link', { name: /912 345 678/ })).toHaveAttribute('href', 'tel:+351912345678')
+  })
+
   it('says a consultant is being assigned when there is none yet', async () => {
     render([])
 
