@@ -1,25 +1,22 @@
-import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { ApiError, errorMessage, fieldErrors, useApiMutation } from '@alinha/plugin-sdk'
-import { Button, Card, Checkbox, Field, Note, RadioGroup, TextInput, useToast, type RadioOption } from '@alinha/ui'
-import {
-  fromAnswers, groupEntityTypes, toAnswersBody, validateScope,
-  type AnswersBody, type EntityTypeOption, type Nis2EntityType, type Scope, type ScopeErrors, type ScopeForm, type YesNo,
-} from './scopeForm'
+import { Button, Card, Note, Stepper, useToast } from '@alinha/ui'
+import { ActivitiesStep } from './ActivitiesStep'
 import { focusFirstInvalid } from './focus'
-
-const YES_NO: RadioOption<YesNo>[] = [
-  { value: 'yes', label: 'Sim' },
-  { value: 'no', label: 'Não' },
-]
+import { AiStep, PersonalDataStep, SituationsStep, type StepProps } from './ScopeSteps'
+import {
+  SCOPE_STEPS, SITUATIONS, fromAnswers, stepOfField, toAnswersBody, validateScope, validateStep,
+  type AnswersBody, type Nis2EntityType, type Scope, type ScopeErrorKey, type ScopeErrors, type ScopeForm,
+} from './scopeForm'
 
 /** Server field (JSON path) → the question that shows its message. */
-const SERVER_FIELDS: Record<string, keyof ScopeForm> = {
-  publicBody: 'publicBody',
+const SERVER_FIELDS: Record<string, ScopeErrorKey> = {
+  publicBody: 'situations',
+  'nis2.criticalEntity': 'situations',
+  'nis2.significantImpact': 'situations',
+  'nis2.higherEducation': 'situations',
   'nis2.entityTypes': 'entityTypes',
-  'nis2.criticalEntity': 'criticalEntity',
-  'nis2.significantImpact': 'significantImpact',
-  'nis2.higherEducation': 'higherEducation',
   'aiAct.usesAiSystems': 'usesAiSystems',
   'aiAct.providesAiSystems': 'providesAiSystems',
   annualBalanceSheetEur: 'balanceSheet',
@@ -32,8 +29,9 @@ const SERVER_FIELDS: Record<string, keyof ScopeForm> = {
  * The question whose message a change to this answer may fix: a follow-up box belongs to its parent question, so
  * ticking it clears the parent's server message too.
  */
-const ERROR_ANCHOR: Partial<Record<keyof ScopeForm, keyof ScopeForm>> = {
+const ERROR_ANCHOR: Partial<Record<keyof ScopeForm, ScopeErrorKey>> = {
   noEntityType: 'entityTypes',
+  ...Object.fromEntries([...SITUATIONS, 'noSituation'].map((k) => [k, 'situations'])),
   regularOrRiskyProcessing: 'processesPersonalData',
   specialOrCriminalData: 'processesPersonalData',
   largeScaleMonitoring: 'processesPersonalData',
@@ -43,51 +41,38 @@ const ERROR_ANCHOR: Partial<Record<keyof ScopeForm, keyof ScopeForm>> = {
   interactsOrGeneratesContent: 'usesAiSystems',
 }
 
-const PERSONAL_DATA_DETAILS = [
-  ['regularOrRiskyProcessing', 'Trata estes dados com regularidade, não só de vez em quando'],
-  ['specialOrCriminalData', 'Trata dados de saúde, biométricos ou de registo criminal'],
-  ['largeScaleMonitoring', 'A atividade principal é acompanhar pessoas em grande escala (por exemplo, videovigilância ou seguimento online)'],
-  ['largeScaleSpecialData', 'A atividade principal é tratar dados sensíveis em grande escala'],
-] as const
+const STEP_BODY = { situations: SituationsStep, personalData: PersonalDataStep, ai: AiStep } as const
 
-const AI_DETAILS = [
-  ['highRiskArea', 'Usa IA em recrutamento, crédito, seguros, educação ou identificação de pessoas'],
-  ['interactsOrGeneratesContent', 'A IA fala diretamente com pessoas ou cria imagens, vídeos ou textos que são publicados'],
-] as const
-
-function Question({ n, title, children }: { n: number; title: string; children: ReactNode }) {
-  const titleId = useId()
-  return (
-    <section aria-labelledby={titleId} className="flex flex-col gap-4 border-t border-line-soft pt-6 first:border-t-0 first:pt-0">
-      <h2 id={titleId} className="text-[1rem] font-bold">{n}. {title}</h2>
-      {children}
-    </section>
-  )
-}
-
-function ErrorText({ id, children }: { id?: string; children?: string }) {
-  if (!children) return null
-  return <p id={id} role="alert" className="text-[0.8125rem] font-semibold text-danger">{children}</p>
-}
+const isLast = (index: number) => index === SCOPE_STEPS.length - 1
 
 /**
- * The applicability questions (FR02, FR03, US34, organization#4): what the company does (NIS2 entity types), a few
- * facts the sector alone does not decide, personal data and AI. Plain European Portuguese; the follow-up questions
- * only show once their question is answered "yes".
+ * The applicability questions (FR02, FR03, US34, organization#4), one short step at a time as in the prototype: what
+ * the company does (NIS2 entity types), a few rare situations, personal data and AI. Each step is checked before the
+ * next; the answers are only sent at the end. The stepper goes back to done steps; steps ahead need "Continuar".
  */
 export function ScopeQuestions({ scope, onSaved, onCancel }: { scope: Scope; onSaved: () => void; onCancel?: () => void }) {
   const queryClient = useQueryClient()
   const formRef = useRef<HTMLFormElement>(null)
-  const typesErrorId = useId()
+  const headingRef = useRef<HTMLHeadingElement>(null)
   const [form, setForm] = useState<ScopeForm>(() => fromAnswers(scope.answers))
-  const [submitted, setSubmitted] = useState(false)
+  const [index, setIndex] = useState(0)
+  const [checked, setChecked] = useState<ReadonlySet<number>>(new Set())
   const [serverErrors, setServerErrors] = useState<ScopeErrors>({})
-  // Bumped after a failed submit (here or on the server): the effect then focuses the first invalid question.
-  const [failedSubmits, setFailedSubmits] = useState(0)
+  // Bumped after a failed step or submit: the effect then focuses the first invalid question.
+  const [failures, setFailures] = useState(0)
+  // Bumped on every step change: the effect then moves the focus to the step's title.
+  const [moves, setMoves] = useState(0)
   useEffect(() => {
-    if (failedSubmits > 0) focusFirstInvalid(formRef.current)
-  }, [failedSubmits])
+    if (failures > 0) focusFirstInvalid(formRef.current)
+  }, [failures])
+  useEffect(() => {
+    if (moves > 0) headingRef.current?.focus()
+  }, [moves])
   const toast = useToast()
+  const goTo = (i: number) => {
+    setIndex(i)
+    setMoves((n) => n + 1)
+  }
   const save = useApiMutation<AnswersBody, Scope>({
     method: 'PUT',
     path: '/organization/scope/answers',
@@ -103,26 +88,29 @@ export function ScopeQuestions({ scope, onSaved, onCancel }: { scope: Scope; onS
         if (key) byField[key] = message
       }
       setServerErrors(byField)
-      if (Object.keys(byField).length > 0) setFailedSubmits((n) => n + 1)
+      const [first] = Object.keys(byField) as ScopeErrorKey[]
+      if (!first) return
+      // The message shows in the step that asks the question: go there, then focus it.
+      setIndex(SCOPE_STEPS.findIndex((s) => s.id === stepOfField(first)))
+      setFailures((n) => n + 1)
     },
   })
 
-  const errors: ScopeErrors = { ...(submitted ? validateScope(form) : {}), ...serverErrors }
+  const step = SCOPE_STEPS[index]
+  const errors: ScopeErrors = { ...(checked.has(index) ? validateStep(step.id, form) : {}), ...serverErrors }
   /** A server message is about the answer as it was sent: once that answer changes, it no longer applies. */
   const clearServerError = (key: keyof ScopeForm) => {
-    const keys = [key, ERROR_ANCHOR[key]]
+    const anchor = ERROR_ANCHOR[key]
+    const keys: ScopeErrorKey[] = anchor ? [key, anchor] : [key]
     setServerErrors((current) => {
-      if (!keys.some((k) => k && k in current)) return current
-      return Object.fromEntries(Object.entries(current).filter(([k]) => !keys.includes(k as keyof ScopeForm)))
+      if (!keys.some((k) => k in current)) return current
+      return Object.fromEntries(Object.entries(current).filter(([k]) => !keys.includes(k as ScopeErrorKey)))
     })
   }
-  const set = <K extends keyof ScopeForm>(key: K, value: ScopeForm[K]) => {
+  const set: StepProps['set'] = (key, value) => {
     setForm((f) => ({ ...f, [key]: value }))
     clearServerError(key)
   }
-  const conflict = save.error instanceof ApiError && save.error.status === 409
-  const unmapped = save.isError && !conflict && Object.keys(serverErrors).length === 0
-
   const toggleType = (id: Nis2EntityType, on: boolean) => {
     setForm((f) => ({
       ...f,
@@ -135,97 +123,42 @@ export function ScopeQuestions({ scope, onSaved, onCancel }: { scope: Scope; onS
     setForm((f) => ({ ...f, noEntityType: on, entityTypes: on ? [] : f.entityTypes }))
     clearServerError('entityTypes')
   }
+  const conflict = save.error instanceof ApiError && save.error.status === 409
+  const unmapped = save.isError && !conflict && Object.keys(serverErrors).length === 0
 
-  const submit = (e: FormEvent) => {
+  const stepIsValid = (i: number) => Object.keys(validateStep(SCOPE_STEPS[i].id, form)).length === 0
+  const hasServerError = Object.keys(serverErrors).some((k) => stepOfField(k as ScopeErrorKey) === step.id)
+
+  const next = (e: FormEvent) => {
     e.preventDefault()
-    setSubmitted(true)
-    setServerErrors({})
-    if (Object.keys(validateScope(form)).length > 0) {
-      setFailedSubmits((n) => n + 1)
+    setChecked((c) => new Set(c).add(index))
+    if (!stepIsValid(index) || hasServerError) {
+      setFailures((n) => n + 1)
       return
     }
+    if (!isLast(index)) {
+      goTo(index + 1)
+      return
+    }
+    if (Object.keys(validateScope(form)).length > 0) return
     save.mutate(toAnswersBody(form, scope.answers?.version ?? null))
   }
 
-  const { suggested, sections } = groupEntityTypes(scope.entityTypes)
-  const typeBox = (o: EntityTypeOption) => (
-    <Checkbox key={o.id} label={o.label} hint={o.reference} checked={form.entityTypes.includes(o.id)}
-      onChange={(e) => toggleType(o.id, e.target.checked)} />
-  )
-  const yesNo = (key: 'publicBody' | 'higherEducation' | 'criticalEntity' | 'significantImpact' | 'processesPersonalData' | 'usesAiSystems' | 'providesAiSystems', legend: string) => (
-    <RadioGroup name={key} legend={legend} columns={2} options={YES_NO} value={form[key]} onChange={(v) => set(key, v)} error={errors[key]} />
-  )
-  const usesOrProvidesAi = form.usesAiSystems === 'yes' || form.providesAiSystems === 'yes'
+  const StepBody = step.id === 'activities' ? null : STEP_BODY[step.id]
 
   return (
-    <Card className="flex flex-col gap-6 px-6 py-6">
-      <form ref={formRef} noValidate onSubmit={submit} className="flex flex-col gap-6">
-        <Question n={1} title="O que a empresa faz">
-          <p className="text-[0.8125rem] text-ink-soft">
-            Marque todas as atividades que a empresa faz. É isto, e não só o setor, que decide se a lei de cibersegurança se aplica.
-          </p>
-          <div role="group" aria-label="Atividades da empresa" className="flex flex-col gap-4"
-            aria-invalid={errors.entityTypes ? true : undefined}
-            aria-describedby={errors.entityTypes ? typesErrorId : undefined}>
-          {suggested.length > 0 && (
-            <fieldset className="flex min-w-0 flex-col gap-3">
-              <legend className="mb-1.5 text-[0.8125rem] font-semibold text-ink-soft">Sugeridos pelo seu setor</legend>
-              {suggested.map(typeBox)}
-            </fieldset>
-          )}
-          <div className="flex flex-col gap-2">
-            {sections.map((s) => (
-              <details key={s.key} className="rounded-[12px] border border-line-soft px-4 py-3">
-                <summary className="cursor-pointer text-[0.9375rem] font-semibold">{s.title}</summary>
-                <div className="mt-3 flex flex-col gap-3">{s.options.map(typeBox)}</div>
-              </details>
-            ))}
-          </div>
-          <Checkbox label="Nenhum destes descreve a empresa" checked={form.noEntityType}
-            onChange={(e) => setNoEntityType(e.target.checked)} />
-          <ErrorText id={typesErrorId}>{errors.entityTypes}</ErrorText>
-          </div>
-        </Question>
+    <Card className="flex flex-col gap-7 px-7 py-7 max-md:px-5">
+      <Stepper steps={SCOPE_STEPS.map(({ label }) => ({ label }))} current={index} label="Passos das perguntas"
+        onStepClick={goTo} />
+      <form ref={formRef} noValidate onSubmit={next} aria-labelledby="scope-step-title" className="flex max-w-[760px] flex-col gap-6">
+        <h2 id="scope-step-title" ref={headingRef} tabIndex={-1} className="text-xl font-bold text-ink outline-none">
+          <span className="block text-sm font-semibold text-ink-soft">Passo {index + 1} de {SCOPE_STEPS.length}</span>
+          {step.label}
+        </h2>
 
-        <Question n={2} title="Mais sobre a empresa">
-          {yesNo('publicBody', 'A empresa é uma entidade pública?')}
-          {yesNo('higherEducation', 'É uma instituição de ensino superior?')}
-          {yesNo('criticalEntity', 'Foi identificada pelo Estado como entidade crítica?')}
-          <div className="flex flex-col gap-1.5">
-            {yesNo('significantImpact', 'Se o serviço da empresa parasse, isso afetaria seriamente a segurança, a saúde ou muitas outras empresas?')}
-            <p className="text-[0.8125rem] text-ink-soft">Por exemplo, ser o único fornecedor de um serviço essencial na região.</p>
-          </div>
-          <Field label="Balanço total do último ano (euros)" optional hint="Pode baixar a dimensão da empresa." error={errors.balanceSheet} className="max-w-[320px]">
-            {(p) => (
-              <TextInput id={p.id} aria-describedby={p.describedBy} invalid={p.invalid} inputMode="numeric"
-                value={form.balanceSheet} onChange={(e) => set('balanceSheet', e.target.value)} />
-            )}
-          </Field>
-        </Question>
-
-        <Question n={3} title="Dados de pessoas">
-          {yesNo('processesPersonalData', 'A empresa guarda ou usa dados de pessoas (clientes, trabalhadores, contactos)?')}
-          {form.processesPersonalData === 'yes' && (
-            <div className="flex flex-col gap-3">
-              {PERSONAL_DATA_DETAILS.map(([key, label]) => (
-                <Checkbox key={key} label={label} checked={form[key]} onChange={(e) => set(key, e.target.checked)} />
-              ))}
-            </div>
-          )}
-        </Question>
-
-        <Question n={4} title="Inteligência artificial">
-          {yesNo('usesAiSystems', 'A empresa usa ferramentas de IA no trabalho (por exemplo, ChatGPT ou Copilot)?')}
-          {/* AI Act art. 3.º, 3): a provider offers the system under its own name "whether for payment or free of charge". */}
-          {yesNo('providesAiSystems', 'Desenvolve sistemas de IA e disponibiliza-os com o seu nome, pagos ou gratuitos?')}
-          {usesOrProvidesAi && (
-            <div className="flex flex-col gap-3">
-              {AI_DETAILS.map(([key, label]) => (
-                <Checkbox key={key} label={label} checked={form[key]} onChange={(e) => set(key, e.target.checked)} />
-              ))}
-            </div>
-          )}
-        </Question>
+        {StepBody
+          ? <StepBody form={form} errors={errors} set={set} />
+          : <ActivitiesStep options={scope.entityTypes} form={form} errors={errors} onToggle={toggleType} onNone={setNoEntityType} />}
 
         {conflict && (
           <Note>
@@ -239,11 +172,12 @@ export function ScopeQuestions({ scope, onSaved, onCancel }: { scope: Scope; onS
             </span>
           </Note>
         )}
-        {unmapped && <ErrorText>{errorMessage(save.error)}</ErrorText>}
+        {unmapped && <p role="alert" className="text-[0.8125rem] font-semibold text-danger">{errorMessage(save.error)}</p>}
 
-        <div className="flex flex-wrap items-center gap-3 max-sm:flex-col max-sm:items-stretch">
-          <Button type="submit" loading={save.isPending}>Ver o resultado</Button>
-          {onCancel && <Button variant="secondary" onClick={onCancel}>Cancelar</Button>}
+        <div className="flex flex-wrap items-center gap-3 max-sm:flex-col-reverse max-sm:items-stretch">
+          {index > 0 && <Button variant="secondary" onClick={() => goTo(index - 1)} disabled={save.isPending}>Voltar</Button>}
+          <Button type="submit" loading={save.isPending}>{isLast(index) ? 'Ver o resultado' : 'Continuar'}</Button>
+          {onCancel && <Button variant="link" className="sm:ml-auto" onClick={onCancel}>Cancelar</Button>}
         </div>
       </form>
     </Card>
