@@ -145,6 +145,24 @@ class TeamTaskIntegrationTest {
     }
 
     @Test
+    fun `a body without the due date is refused, and null removes it`() {
+        val task = assign("q1", ana, LocalDate.of(2026, 12, 10))
+        val patch = { body: String ->
+            mvc.patch("$TASKS/${task.id}") { header("Authorization", asOfficer()); contentType = MediaType.APPLICATION_JSON; content = body }
+        }
+
+        patch("{}").andExpect {
+            status { isUnprocessableContent() }
+            jsonPath("$.code") { value("VALIDATION_FAILED") }
+        }
+        assertThat(events.of<TaskAssigned>()).hasSize(1)
+
+        patch("""{"dueDate":null}""").andExpect { status { isOk() } }
+        assertThat(events.of<TaskAssigned>().last().dueDate).isNull()
+        assertThat(audit(TASK_DUE_DATE_CHANGED)).hasSize(1)
+    }
+
+    @Test
     fun `cancelling removes the task from the analyst's list and tells the owning plugin`() {
         val task = assign("q1", ana)
 

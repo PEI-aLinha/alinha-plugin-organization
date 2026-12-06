@@ -1,5 +1,6 @@
 package pt.alinha.organization.internal.web
 
+import com.fasterxml.jackson.annotation.JsonProperty
 import org.springframework.http.HttpStatus
 import org.springframework.web.bind.annotation.DeleteMapping
 import org.springframework.web.bind.annotation.GetMapping
@@ -37,8 +38,11 @@ data class TaskResponse(
 private fun TaskView.toResponse() =
     TaskResponse(id, type, typeLabel, reference, title, link, assigneeId, dueDate, status.name.lowercase(), assignedAt, completedAt)
 
-/** `PATCH /tasks/{taskId}`: the new due date, or null to remove it. */
-data class TaskUpdate(val dueDate: LocalDate?)
+/**
+ * `PATCH /tasks/{taskId}`: the new due date, or null to remove it. The key is required, so a body without it (`{}`)
+ * is refused instead of silently removing the due date.
+ */
+data class TaskUpdate(@param:JsonProperty(required = true) val dueDate: LocalDate?)
 
 /**
  * The caller's own tasks in the current organization (organization#7): only the caller's, a member never sees
