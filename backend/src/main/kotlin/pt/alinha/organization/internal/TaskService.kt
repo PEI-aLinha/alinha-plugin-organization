@@ -12,16 +12,35 @@ import pt.alinha.organization.api.TaskAssignment
 import pt.alinha.organization.api.TaskStatus
 import pt.alinha.organization.api.TaskView
 import pt.alinha.organization.events.TaskAssigned
+import pt.alinha.organization.events.TaskCancelled
 import pt.alinha.organization.events.TaskCompleted
+import pt.alinha.organization.events.TaskReminderRequested
 import pt.alinha.organization.internal.persistence.TaskEntity
 import pt.alinha.organization.internal.persistence.TaskRepository
+import java.time.Duration
 import java.time.Instant
+import java.time.LocalDate
 import java.util.UUID
 
 internal const val TASK_ENTITY_TYPE = "task"
 internal const val TASK_ASSIGNED = "organization.task-assigned"
 internal const val TASK_UNASSIGNED = "organization.task-unassigned"
 internal const val TASK_COMPLETED = "organization.task-completed"
+internal const val TASK_DUE_DATE_CHANGED = "organization.task-due-date-changed"
+internal const val TASK_CANCELLED = "organization.task-cancelled"
+internal const val TASK_REMINDED = "organization.task-reminded"
+
+/** At most one reminder a day per task, so the assignee is not flooded with e-mails. */
+internal val REMINDER_INTERVAL: Duration = Duration.ofDays(1)
+
+/** No task with that id in the current organization (or, for the assignee's own actions, not theirs). */
+class TaskNotFoundException : RuntimeException("Task not found")
+
+/** The task was reminded less than [REMINDER_INTERVAL] ago. */
+class TaskRemindedRecentlyException : RuntimeException("Task reminded recently")
+
+/** The task is done: it can no longer be reminded or get a new due date. */
+class TaskAlreadyDoneException : RuntimeException("Task already done")
 
 private val TYPE = Regex("^[a-z][a-z0-9-]{0,49}$")
 /** A path inside the client area (`assessment/<id>`): no scheme, host, dots or query, so it cannot lead elsewhere. */
@@ -113,12 +132,76 @@ class TaskService(
 
     /** The caller's tasks in the current tenant: open ones first, by due date (none last), then the done ones. */
     @Transactional(readOnly = true)
-    fun mine(subject: String): List<TaskView> =
-        tasks.findByAssignee(subject).map { it.toView() }.sortedWith(
-            compareBy<TaskView> { it.status != TaskStatus.OPEN }
-                .thenBy(nullsLast()) { if (it.status == TaskStatus.OPEN) it.dueDate else null }
-                .thenByDescending { it.completedAt ?: it.assignedAt },
+    fun mine(subject: String): List<TaskView> = tasks.findByAssignee(subject).map { it.toView() }.sortedWith(LIST_ORDER)
+
+    /** Every task of the organization, for the Designated Officer's team page (organization#39), in the same order. */
+    @Transactional(readOnly = true)
+    fun all(): List<TaskView> = tasks.findAll().map { it.toView() }.sortedWith(LIST_ORDER)
+
+    /** A new due date for an open task; the assignee learns it through `TaskAssigned`, as for any new deadline. */
+    @Transactional
+    fun changeDueDate(id: UUID, dueDate: LocalDate?): TaskView {
+        val task = tasks.findById(id).orElseThrow { TaskNotFoundException() }
+        if (task.status == TaskStatus.DONE) throw TaskAlreadyDoneException()
+        if (!task.changeDueDate(dueDate)) return task.toView()
+        audit.record(
+            TASK_DUE_DATE_CHANGED, TASK_ENTITY_TYPE, task.id.toString(),
+            mapOf("type" to task.type, "reference" to task.reference, "assignee" to task.assignee, "dueDate" to dueDate?.toString()),
         )
+        events.publishEvent(
+            TaskAssigned(tenants.current(), correlation.current(), task.id, task.type, task.reference, task.assignee, task.dueDate),
+        )
+        return task.toView()
+    }
+
+    /**
+     * Takes the work back from the assignee: the task goes, and the plugin that owns the work hears `TaskCancelled`.
+     * A done task stays, as the record of who did the work.
+     */
+    @Transactional
+    fun cancel(id: UUID) {
+        val task = tasks.findById(id).orElseThrow { TaskNotFoundException() }
+        if (task.status == TaskStatus.DONE) throw TaskAlreadyDoneException()
+        tasks.delete(task)
+        audit.record(
+            TASK_CANCELLED, TASK_ENTITY_TYPE, task.id.toString(),
+            mapOf("type" to task.type, "reference" to task.reference, "assignee" to task.assignee),
+        )
+        events.publishEvent(TaskCancelled(tenants.current(), correlation.current(), task.id, task.type, task.reference, task.assignee))
+    }
+
+    /** Asks the assignee about an open task, at most once a day (for the reminder e-mail). */
+    @Transactional
+    fun remind(id: UUID): TaskView {
+        val task = tasks.findById(id).orElseThrow { TaskNotFoundException() }
+        if (task.status == TaskStatus.DONE) throw TaskAlreadyDoneException()
+        if (!task.remind(Instant.now(), REMINDER_INTERVAL)) throw TaskRemindedRecentlyException()
+        audit.record(
+            TASK_REMINDED, TASK_ENTITY_TYPE, task.id.toString(),
+            mapOf("type" to task.type, "reference" to task.reference, "assignee" to task.assignee),
+        )
+        events.publishEvent(
+            TaskReminderRequested(tenants.current(), correlation.current(), task.id, task.type, task.reference, task.assignee, task.dueDate),
+        )
+        return task.toView()
+    }
+
+    /**
+     * The assignee marks their own task as done ("Marcar como feita", organization#40). Someone else's task is not found,
+     * so its existence is not given away.
+     */
+    @Transactional
+    fun completeOwn(id: UUID, subject: String): TaskView {
+        val task = tasks.findByIdAndAssignee(id, subject) ?: throw TaskNotFoundException()
+        if (task.complete(Instant.now())) {
+            audit.record(
+                TASK_COMPLETED, TASK_ENTITY_TYPE, task.id.toString(),
+                mapOf("type" to task.type, "reference" to task.reference, "assignee" to task.assignee),
+            )
+            events.publishEvent(TaskCompleted(tenants.current(), correlation.current(), task.id, task.type, task.reference, task.assignee))
+        }
+        return task.toView()
+    }
 
     private fun validated(a: TaskAssignment): TaskAssignment {
         val type = a.type.trim()
@@ -138,6 +221,11 @@ class TaskService(
         return a.copy(type = type, typeLabel = typeLabel, reference = reference, title = title, assigneeId = assignee, link = link)
     }
 }
+
+/** Open tasks first, by due date (none last), then the done ones, newest first. */
+private val LIST_ORDER = compareBy<TaskView> { it.status != TaskStatus.OPEN }
+    .thenBy(nullsLast()) { if (it.status == TaskStatus.OPEN) it.dueDate else null }
+    .thenByDescending { it.completedAt ?: it.assignedAt }
 
 internal fun TaskEntity.toView() =
     TaskView(id, type, typeLabel, reference, title, link, assignee, dueDate, status, assignedAt, completedAt)

@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { UserPlus, Users } from 'lucide-react'
 import { errorMessage, formatDate, useApiMutation, useApiQuery, useHost } from '@alinha/plugin-sdk'
 import { Avatar, Badge, Button, Card, DataTable, EmptyState, ErrorState, initialsOf, Modal, PageHeader, SkeletonRows, type ColumnDef } from '@alinha/ui'
+import { AssignedTasks } from './AssignedTasks'
 import { InviteModal } from './InviteModal'
 import { ROLE_LABEL, TEAM_KEY, type Invitation, type Member } from './types'
 
@@ -75,6 +76,8 @@ export function TeamPage() {
           </Card>
         </section>
       )}
+
+      {can('task', 'manage') && <AssignedTasks />}
 
       {inviting && <InviteModal initialEmail={inviting.email} onClose={() => setInviting(null)} />}
       {confirm && <ConfirmModal confirm={confirm} onClose={() => setConfirm(null)} />}

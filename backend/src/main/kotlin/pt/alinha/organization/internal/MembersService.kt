@@ -1,13 +1,24 @@
 package pt.alinha.organization.internal
 
+import org.slf4j.LoggerFactory
 import org.springframework.stereotype.Service
+import pt.alinha.core.identity.DisplayNameKind
+import pt.alinha.core.identity.UserDirectory
 import pt.alinha.core.tenant.IssuedInvitation
 import pt.alinha.core.tenant.PendingInvitation
 import pt.alinha.core.tenant.TenantMember
 import pt.alinha.core.tenant.TenantMembership
+import pt.alinha.organization.api.OrganizationApi
+import java.time.Instant
 import java.util.UUID
 
 class AlreadyMemberException : RuntimeException("Already a member of this organization")
+
+/**
+ * What an invitee sees before accepting (organization#38): the organization and who invited them. Either name is
+ * null when it cannot be told (no profile yet, the inviter's account is gone, the identity provider is down).
+ */
+data class InvitationPreviewView(val organizationName: String?, val invitedByName: String?, val expiresAt: Instant)
 
 /**
  * The organization's team (organization#6, FR05, US12): who has an account in it, and the analysts invited to join.
@@ -18,7 +29,12 @@ class AlreadyMemberException : RuntimeException("Already a member of this organi
  * call the identity provider, which must not happen inside a transaction of ours.
  */
 @Service
-class MembersService(private val membership: TenantMembership) {
+class MembersService(
+    private val membership: TenantMembership,
+    private val organizations: OrganizationApi,
+    private val users: UserDirectory,
+) {
+    private val log = LoggerFactory.getLogger(javaClass)
 
     fun members(): List<TenantMember> = membership.members()
 
@@ -38,6 +54,22 @@ class MembersService(private val membership: TenantMembership) {
     fun revokeInvitation(id: UUID) = membership.revokeInvitation(id)
 
     fun removeAnalyst(subject: String) = membership.removeAnalyst(subject)
+
+    /** Read as the invitation's organization, which the core switches to after checking the invitee (organization#38). */
+    fun preview(token: String): InvitationPreviewView = membership.previewForCurrentUser(token) { invitation ->
+        InvitationPreviewView(organizations.currentProfile()?.name, inviterName(invitation.invitedBy), invitation.expiresAt)
+    }
+
+    /**
+     * The inviter's name, or null rather than failing the page: the invitation itself is still good. Any failure of the
+     * directory counts, not only the identity provider's 503: the name is a nicety, the preview is not.
+     */
+    private fun inviterName(subject: String): String? = try {
+        users.names(listOf(subject))[subject]?.takeIf { it.kind == DisplayNameKind.PERSON }?.name
+    } catch (e: RuntimeException) {
+        log.warn("Could not name the inviter of an invitation: {}", e.toString())
+        null
+    }
 
     fun accept(token: String) {
         membership.acceptForCurrentUser(token)

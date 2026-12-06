@@ -40,16 +40,24 @@ import pt.alinha.core.tenant.internal.TenantResolutionInterceptor
 import pt.alinha.core.tenant.internal.TenantWebConfig
 import pt.alinha.core.tenant.AssignedConsultant
 import pt.alinha.core.tenant.ConsultantAssignment
+import pt.alinha.core.tenant.ConsultantContact
+import pt.alinha.core.tenant.ConsultantContacts
 import pt.alinha.core.tenant.TenantContext
 import pt.alinha.organization.OrganizationPlugin
 import pt.alinha.organization.events.ConsultantAssigned
 import pt.alinha.organization.internal.persistence.OrganizationProfileRepository
+import pt.alinha.organization.internal.web.ConsultantsController
 import pt.alinha.organization.internal.web.MembersController
 import pt.alinha.organization.internal.web.OrganizationController
 import pt.alinha.organization.internal.web.OrganizationProblems
 import pt.alinha.organization.internal.web.ScopeController
 import pt.alinha.organization.internal.web.TaskController
 import pt.alinha.pluginapi.TenantId
+import org.springframework.http.HttpStatus
+import org.springframework.web.ErrorResponseException
+import pt.alinha.core.identity.DisplayName
+import pt.alinha.core.identity.DisplayNameKind
+import pt.alinha.core.identity.UserDirectory
 import java.util.Collections
 import java.util.concurrent.atomic.AtomicInteger
 
@@ -77,6 +85,28 @@ class FakeIdentityMembership : IdentityMembership {
     override fun endSessions(subject: String) = Unit
 }
 
+/**
+ * Names whoever [names] knows and anyone else as removed, as the core's directory answers for a deleted account or one
+ * unrelated to the current organization. [failWith] makes it throw, like the identity provider (503) or with any other
+ * error. One instance serves every test class in the context: tests that change it call [reset] afterwards.
+ */
+class FakeUserDirectory : UserDirectory {
+    val names: MutableMap<String, String> = Collections.synchronizedMap(mutableMapOf())
+    @Volatile var failWith: RuntimeException? = null
+
+    override fun names(subjects: Collection<String>): Map<String, DisplayName> {
+        failWith?.let { throw it }
+        return subjects.associateWith { subject ->
+            names[subject]?.let { DisplayName(it, DisplayNameKind.PERSON) } ?: DisplayName("Utilizador removido", DisplayNameKind.REMOVED)
+        }
+    }
+
+    fun reset() {
+        names.clear()
+        failWith = null
+    }
+}
+
 /** Records assignments instead of calling Keycloak; can be told to fail. */
 class FakeIdentityDirectory : IdentityDirectory {
     val assigned: MutableList<Pair<String, TenantId>> = Collections.synchronizedList(mutableListOf())
@@ -88,6 +118,22 @@ class FakeIdentityDirectory : IdentityDirectory {
     }
 
     override fun revokeTenant(subject: String, tenantId: TenantId) = Unit
+}
+
+/**
+ * Each organization's consultants as the identity provider would list them, answered for the current organization
+ * only (as the core reads its group); settable per test, and can be told to fail like the identity provider.
+ */
+class FakeConsultantContacts(private val tenants: TenantContext) : ConsultantContacts {
+    val listed: MutableMap<TenantId, List<ConsultantContact>> = Collections.synchronizedMap(mutableMapOf())
+    @Volatile var fail = false
+
+    override fun consultantEmails() = consultants().mapNotNull { c -> c.email?.let { c.subject to it } }.toMap()
+
+    override fun consultants(): List<ConsultantContact> {
+        if (fail) throw ErrorResponseException(HttpStatus.SERVICE_UNAVAILABLE)
+        return listed[tenants.current()].orEmpty()
+    }
 }
 
 /**
@@ -170,13 +216,20 @@ class ConsultantAssignedCollector {
     TaskService::class, TaskController::class,
     AsyncListenersConfig::class, ConsultantAssignmentListener::class,
     TenantMembershipService::class, MembersService::class, MembersController::class,
+    ConsultantsService::class, ConsultantsController::class,
 )
 class OrganizationTestApplication {
     @Bean
     fun identityDirectory() = FakeIdentityDirectory()
 
     @Bean
+    fun userDirectory() = FakeUserDirectory()
+
+    @Bean
     fun consultantAssignment(tenants: TenantContext) = FakeConsultantAssignment(tenants)
+
+    @Bean
+    fun consultantContacts(tenants: TenantContext) = FakeConsultantContacts(tenants)
 
     @Bean
     fun consultantAssignedEvents() = ConsultantAssignedCollector()

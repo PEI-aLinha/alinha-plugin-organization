@@ -36,7 +36,7 @@ describe('ScopePage', () => {
   it('shows the questions to an editor before any answer', async () => {
     renderPage(returning(SCOPE_EMPTY))
 
-    expect(await screen.findByRole('heading', { name: '1. O que a empresa faz' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Passo 1 de 4Atividades' })).toBeInTheDocument()
   })
 
   it('shows an empty state to a reader before any answer', async () => {
@@ -124,7 +124,7 @@ describe('ScopePage', () => {
 
     expect(await screen.findByText('Responda às perguntas sobre a empresa para ver que leis se aplicam.')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Responder às perguntas' }))
-    expect(screen.getByRole('heading', { name: '1. O que a empresa faz' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Passo 1 de 4Atividades' })).toBeInTheDocument()
   })
 
   it('"Mudar respostas" opens the questions with the saved answers', async () => {
