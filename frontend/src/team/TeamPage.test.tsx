@@ -17,14 +17,17 @@ function fakeApi(members: Member[], invitations: Invitation[], onWrite?: (call: 
   const calls: Call[] = []
   const api = vi.fn(async (path: string, init?: RequestInit) => {
     calls.push({ path, init })
-    if (!init?.method) return path.endsWith('/members') ? members : invitations
+    if (!init?.method) {
+      if (path === '/organization/tasks') return []
+      return path.endsWith('/members') ? members : invitations
+    }
     return onWrite?.({ path, init })
   }) as unknown as PluginHost['api']
   return { api, calls }
 }
 
 const renderPage = (api: PluginHost['api'], can: PluginHost['can'] = () => true) =>
-  renderWithHost(<TeamPage />, { host: { api, can, user: { id: OFFICER.id, name: OFFICER.name!, roles: ['responsible'] } } })
+  renderWithHost(<TeamPage />, { host: { api, can, user: { id: OFFICER.id, name: OFFICER.name!, roles: ['responsible'] } }, toasts: true })
 
 describe('TeamPage', () => {
   it('shows the members as a table with initials, role and status, and marks the person signed in (organization#42)', async () => {

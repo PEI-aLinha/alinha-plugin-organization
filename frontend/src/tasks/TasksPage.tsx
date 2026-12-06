@@ -2,8 +2,8 @@ import { useId } from 'react'
 import { Link } from 'react-router'
 import { ArrowRight, CheckCircle2 } from 'lucide-react'
 import type { ApiResponse } from '@alinha/api-client'
-import { formatDate, useApiQuery, useHost } from '@alinha/plugin-sdk'
-import { Badge, Card, EmptyState, ErrorState, PageHeader, SkeletonRows, buttonClass } from '@alinha/ui'
+import { errorMessage, formatDate, useApiMutation, useApiQuery, useHost } from '@alinha/plugin-sdk'
+import { Badge, Button, Card, EmptyState, ErrorState, PageHeader, SkeletonRows, buttonClass, useToast } from '@alinha/ui'
 import { ConsultantCard } from '../consultant/ConsultantCard'
 
 type Task = ApiResponse<'/api/organization/tasks/mine'>[number]
@@ -89,6 +89,14 @@ function TaskList({ label, tasks }: { label: string; tasks: Task[] }) {
 
 function TaskItem({ task }: { task: Task }) {
   const overdue = isOverdue(task)
+  const toast = useToast()
+  // "Marcar como feita" (organization#40): for work the platform cannot see being done, or done elsewhere.
+  const complete = useApiMutation<void, Task>({
+    path: `/organization/tasks/${encodeURIComponent(task.id)}/complete`,
+    invalidates: [['organization', 'tasks']],
+    onSuccess: () => toast.show('Tarefa concluída.', 'success'),
+    onError: (error) => toast.show(errorMessage(error), 'error'),
+  })
   return (
     <li>
       <Card>
@@ -105,6 +113,10 @@ function TaskItem({ task }: { task: Task }) {
           </div>
           <div className="flex items-center gap-2">
             {overdue && <Badge tone="dark">Em atraso</Badge>}
+            {task.status === 'open' && (
+              <Button variant="ghost" loading={complete.isPending} onClick={() => complete.mutate(undefined)}
+                aria-label={`Marcar como feita: ${task.title}`}>Marcar como feita</Button>
+            )}
             {task.status === 'open' && task.link && (
               // `..` leaves this page's route: the link is relative to the client area (e.g. assessment/<id>).
               <Link to={`../${task.link}`} className={buttonClass({ variant: 'secondary' })}>
