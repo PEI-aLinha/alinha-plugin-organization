@@ -2,9 +2,25 @@ import { fireEvent, screen, waitFor } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import { ApiError, type PluginHost } from '@alinha/plugin-sdk'
 import { renderWithHost } from '../test/renderWithHost'
-import { AcceptInvitationPage, CANNOT_ACCEPT } from './AcceptInvitationPage'
+import { AcceptInvitationPage, CANNOT_ACCEPT, invitationText } from './AcceptInvitationPage'
 
 describe('AcceptInvitationPage', () => {
+  it('names who invited and the organization, sending the token in the body (organization#38)', async () => {
+    const api = vi.fn(async () => ({ organizationName: 'Componentes Águeda, Lda.', invitedByName: 'Rui Santos', expiresAt: '2026-12-12T10:00:00Z' })) as unknown as PluginHost['api']
+    renderWithHost(<AcceptInvitationPage />, { url: '/onboarding/invitation#segredo-123', host: { api } })
+
+    expect(await screen.findByText(/Rui Santos convidou-o para trabalhar como analista na Componentes Águeda, Lda\., no aLinha\./)).toBeInTheDocument()
+    expect(api).toHaveBeenCalledWith('/organization/invitations/preview', expect.objectContaining({
+      method: 'POST', body: JSON.stringify({ token: 'segredo-123' }),
+    }))
+  })
+
+  it('falls back to a generic sentence with what is not known', () => {
+    expect(invitationText(undefined)).toBe('Foi convidado para trabalhar como analista numa organização, no aLinha.')
+    expect(invitationText({ organizationName: 'ACME', invitedByName: null, expiresAt: '' }))
+      .toBe('Foi convidado para trabalhar como analista na ACME, no aLinha.')
+  })
+
   it('renders only its content: the onboarding layout already has the logo, <main> and #conteudo (#38)', () => {
     const { container } = renderWithHost(<AcceptInvitationPage />, { url: '/#abc' })
     expect(container.querySelector('main')).toBeNull()
@@ -69,6 +85,7 @@ describe('AcceptInvitationPage', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Tentar de novo' }))
 
     await waitFor(() => expect(reauthenticate).toHaveBeenCalledTimes(2))
-    expect(api).toHaveBeenCalledTimes(1)
+    const accepts = (api as unknown as ReturnType<typeof vi.fn>).mock.calls.filter(([path]) => path === '/organization/invitations/accept')
+    expect(accepts).toHaveLength(1)
   })
 })
