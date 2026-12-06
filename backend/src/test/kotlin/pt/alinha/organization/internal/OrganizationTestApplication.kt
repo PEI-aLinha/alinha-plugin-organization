@@ -40,10 +40,13 @@ import pt.alinha.core.tenant.internal.TenantResolutionInterceptor
 import pt.alinha.core.tenant.internal.TenantWebConfig
 import pt.alinha.core.tenant.AssignedConsultant
 import pt.alinha.core.tenant.ConsultantAssignment
+import pt.alinha.core.tenant.ConsultantContact
+import pt.alinha.core.tenant.ConsultantContacts
 import pt.alinha.core.tenant.TenantContext
 import pt.alinha.organization.OrganizationPlugin
 import pt.alinha.organization.events.ConsultantAssigned
 import pt.alinha.organization.internal.persistence.OrganizationProfileRepository
+import pt.alinha.organization.internal.web.ConsultantsController
 import pt.alinha.organization.internal.web.MembersController
 import pt.alinha.organization.internal.web.OrganizationController
 import pt.alinha.organization.internal.web.OrganizationProblems
@@ -55,9 +58,6 @@ import org.springframework.web.ErrorResponseException
 import pt.alinha.core.identity.DisplayName
 import pt.alinha.core.identity.DisplayNameKind
 import pt.alinha.core.identity.UserDirectory
-import pt.alinha.core.tenant.ConsultantContact
-import pt.alinha.core.tenant.ConsultantContacts
-import pt.alinha.organization.internal.web.ConsultantsController
 import java.util.Collections
 import java.util.concurrent.atomic.AtomicInteger
 
@@ -85,29 +85,25 @@ class FakeIdentityMembership : IdentityMembership {
     override fun endSessions(subject: String) = Unit
 }
 
-/** The organization's consultants as the identity provider would list them; settable per test. */
-class FakeConsultantContacts : ConsultantContacts {
-    @Volatile var listed: List<ConsultantContact> = emptyList()
-    @Volatile var fail = false
-
-    override fun consultantEmails() = listed.mapNotNull { c -> c.email?.let { c.subject to it } }.toMap()
-
-    override fun consultants(): List<ConsultantContact> {
-        if (fail) throw ErrorResponseException(HttpStatus.SERVICE_UNAVAILABLE)
-        return listed
-    }
-}
-
-/** Names whoever [names] knows, anyone else as removed; can be told to fail like the identity provider. */
+/**
+ * Names whoever [names] knows and anyone else as removed, as the core's directory answers for a deleted account or one
+ * unrelated to the current organization. [failWith] makes it throw, like the identity provider (503) or with any other
+ * error. One instance serves every test class in the context: tests that change it call [reset] afterwards.
+ */
 class FakeUserDirectory : UserDirectory {
     val names: MutableMap<String, String> = Collections.synchronizedMap(mutableMapOf())
-    @Volatile var fail = false
+    @Volatile var failWith: RuntimeException? = null
 
     override fun names(subjects: Collection<String>): Map<String, DisplayName> {
-        if (fail) throw ErrorResponseException(HttpStatus.SERVICE_UNAVAILABLE)
-        return subjects.associateWith { s ->
-            names[s]?.let { DisplayName(it, DisplayNameKind.PERSON) } ?: DisplayName("Utilizador removido", DisplayNameKind.REMOVED)
+        failWith?.let { throw it }
+        return subjects.associateWith { subject ->
+            names[subject]?.let { DisplayName(it, DisplayNameKind.PERSON) } ?: DisplayName("Utilizador removido", DisplayNameKind.REMOVED)
         }
+    }
+
+    fun reset() {
+        names.clear()
+        failWith = null
     }
 }
 
@@ -122,6 +118,22 @@ class FakeIdentityDirectory : IdentityDirectory {
     }
 
     override fun revokeTenant(subject: String, tenantId: TenantId) = Unit
+}
+
+/**
+ * Each organization's consultants as the identity provider would list them, answered for the current organization
+ * only (as the core reads its group); settable per test, and can be told to fail like the identity provider.
+ */
+class FakeConsultantContacts(private val tenants: TenantContext) : ConsultantContacts {
+    val listed: MutableMap<TenantId, List<ConsultantContact>> = Collections.synchronizedMap(mutableMapOf())
+    @Volatile var fail = false
+
+    override fun consultantEmails() = consultants().mapNotNull { c -> c.email?.let { c.subject to it } }.toMap()
+
+    override fun consultants(): List<ConsultantContact> {
+        if (fail) throw ErrorResponseException(HttpStatus.SERVICE_UNAVAILABLE)
+        return listed[tenants.current()].orEmpty()
+    }
 }
 
 /**
@@ -211,13 +223,13 @@ class OrganizationTestApplication {
     fun identityDirectory() = FakeIdentityDirectory()
 
     @Bean
-    fun consultantContacts() = FakeConsultantContacts()
-
-    @Bean
     fun userDirectory() = FakeUserDirectory()
 
     @Bean
     fun consultantAssignment(tenants: TenantContext) = FakeConsultantAssignment(tenants)
+
+    @Bean
+    fun consultantContacts(tenants: TenantContext) = FakeConsultantContacts(tenants)
 
     @Bean
     fun consultantAssignedEvents() = ConsultantAssignedCollector()

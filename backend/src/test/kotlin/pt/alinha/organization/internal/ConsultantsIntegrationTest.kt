@@ -5,11 +5,14 @@ import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc
+import org.springframework.http.HttpStatus
 import org.springframework.test.context.DynamicPropertyRegistry
 import org.springframework.test.context.DynamicPropertySource
 import org.springframework.test.web.servlet.MockMvc
 import org.springframework.test.web.servlet.get
+import org.springframework.web.ErrorResponseException
 import pt.alinha.core.tenant.ConsultantContact
+import pt.alinha.pluginapi.TenantId
 import java.util.UUID
 
 private const val CONSULTANTS = "/api/organization/consultants"
@@ -33,15 +36,14 @@ class ConsultantsIntegrationTest {
 
     @AfterEach
     fun reset() {
-        contacts.listed = emptyList()
+        contacts.listed.clear()
         contacts.fail = false
-        users.fail = false
-        users.names.clear()
+        users.reset()
     }
 
     @Test
     fun `the Designated Officer and an analyst see the consultant with the emergency phone`() {
-        contacts.listed = listOf(ConsultantContact("marta", "marta@consultora.pt", "912345678"))
+        contacts.listed[TenantId(tenant)] = listOf(ConsultantContact("marta", "marta@consultora.pt", "912345678"))
         users.names["marta"] = "Marta Costa"
 
         for (role in listOf("responsible", "analyst")) {
@@ -66,8 +68,8 @@ class ConsultantsIntegrationTest {
 
     @Test
     fun `the phone still shows when only the names fail`() {
-        contacts.listed = listOf(ConsultantContact("marta", "marta@consultora.pt", "912345678"))
-        users.fail = true
+        contacts.listed[TenantId(tenant)] = listOf(ConsultantContact("marta", "marta@consultora.pt", "912345678"))
+        users.failWith = ErrorResponseException(HttpStatus.SERVICE_UNAVAILABLE)
 
         mvc.get(CONSULTANTS) { header("Authorization", bearer("responsible")) }.andExpect {
             status { isOk() }
