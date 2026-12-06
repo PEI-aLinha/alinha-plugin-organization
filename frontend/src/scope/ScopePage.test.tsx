@@ -27,7 +27,7 @@ describe('ScopePage', () => {
       }
       return SCOPE_ANSWERED
     }) as unknown as PluginHost['api'] & ReturnType<typeof vi.fn>
-    renderWithHost(<ScopePage />, { host: { api } })
+    renderWithHost(<ScopePage />, { toasts: true, host: { api } })
 
     fireEvent.click(await screen.findByRole('button', { name: 'Perguntar ao assistente' }))
     fireEvent.change(screen.getByLabelText('A sua pergunta'), { target: { value: 'O RGPD aplica-se-me?' } })
@@ -41,6 +41,7 @@ describe('ScopePage', () => {
 
   it('does not offer the assistant to someone without assistant:ask', async () => {
     renderWithHost(<ScopePage />, {
+      toasts: true,
       host: { api: returning(SCOPE_ANSWERED), can: (resource) => resource !== 'assistant' },
     })
 
@@ -54,7 +55,7 @@ describe('ScopePage', () => {
       if (path === '/api/ai/assistant/ask') throw new ApiError(503, path, undefined, { code: 'ASSISTANT_UNAVAILABLE', detail: unavailable })
       return SCOPE_ANSWERED
     }) as unknown as PluginHost['api']
-    renderWithHost(<ScopePage />, { host: { api } })
+    renderWithHost(<ScopePage />, { toasts: true, host: { api } })
 
     fireEvent.click(await screen.findByRole('button', { name: 'Perguntar ao assistente' }))
     fireEvent.change(screen.getByLabelText('A sua pergunta'), { target: { value: 'O RGPD aplica-se-me?' } })
@@ -73,7 +74,7 @@ describe('ScopePage', () => {
       if (path === '/api/ai/assistant/ask') throw new ApiError(status, path, undefined, { code: 'PROBLEM', detail })
       return SCOPE_ANSWERED
     }) as unknown as PluginHost['api']
-    renderWithHost(<ScopePage />, { host: { api } })
+    renderWithHost(<ScopePage />, { toasts: true, host: { api } })
 
     fireEvent.click(await screen.findByRole('button', { name: 'Perguntar ao assistente' }))
     fireEvent.change(screen.getByLabelText('A sua pergunta'), { target: { value: 'O RGPD aplica-se-me?' } })
