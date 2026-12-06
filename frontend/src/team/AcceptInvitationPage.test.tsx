@@ -15,6 +15,21 @@ describe('AcceptInvitationPage', () => {
     }))
   })
 
+  it('shows the organization of the link it is on, not of an invitation opened before', async () => {
+    const organizations: Record<string, string> = { primeiro: 'ACME, S.A.', segundo: 'Componentes Águeda, Lda.' }
+    const api = vi.fn(async (_path: string, init?: RequestInit) => {
+      const { token } = JSON.parse(String(init?.body)) as { token: string }
+      return { organizationName: organizations[token], invitedByName: null, expiresAt: '2026-12-12T10:00:00Z' }
+    }) as unknown as PluginHost['api']
+    const { router } = renderWithHost(<AcceptInvitationPage />, { url: '/onboarding/invitation#primeiro', host: { api } })
+    expect(await screen.findByText(/na ACME, S\.A\., no aLinha\./)).toBeInTheDocument()
+
+    await router.navigate('/onboarding/invitation#segundo')
+
+    expect(await screen.findByText(/na Componentes Águeda, Lda\., no aLinha\./)).toBeInTheDocument()
+    expect(screen.queryByText(/ACME/)).not.toBeInTheDocument()
+  })
+
   it('falls back to a generic sentence with what is not known', () => {
     expect(invitationText(undefined)).toBe('Foi convidado para trabalhar como analista numa organização, no aLinha.')
     expect(invitationText({ organizationName: 'ACME', invitedByName: null, expiresAt: '' }))

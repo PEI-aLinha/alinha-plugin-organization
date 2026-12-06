@@ -72,13 +72,14 @@ export function AcceptInvitationPage() {
 type InvitationPreview = { organizationName: string | null; invitedByName: string | null; expiresAt: string }
 
 /**
- * Who invited the person and to which organization (organization#38). The token goes in the body, never in the URL.
+ * Who invited the person and to which organization (organization#38). The token goes in the body, never in the URL,
+ * but it is part of the query key: another invitation link in the same session must not show the first organization.
  * A failure here is not shown: the page falls back to a generic sentence, and accepting gives the real reason.
  */
 function useInvitationPreview(token: string) {
   const { api } = useHost()
   return useQuery<InvitationPreview>({
-    queryKey: ['organization', 'invitation-preview'],
+    queryKey: ['organization', 'invitation-preview', token],
     enabled: !!token,
     retry: false,
     staleTime: Infinity,
