@@ -154,10 +154,14 @@ class TaskService(
         return task.toView()
     }
 
-    /** Takes the work back from the assignee: the task goes, and the plugin that owns the work hears `TaskCancelled`. */
+    /**
+     * Takes the work back from the assignee: the task goes, and the plugin that owns the work hears `TaskCancelled`.
+     * A done task stays, as the record of who did the work.
+     */
     @Transactional
     fun cancel(id: UUID) {
         val task = tasks.findById(id).orElseThrow { TaskNotFoundException() }
+        if (task.status == TaskStatus.DONE) throw TaskAlreadyDoneException()
         tasks.delete(task)
         audit.record(
             TASK_CANCELLED, TASK_ENTITY_TYPE, task.id.toString(),

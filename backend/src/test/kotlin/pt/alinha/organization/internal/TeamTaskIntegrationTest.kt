@@ -156,6 +156,24 @@ class TeamTaskIntegrationTest {
     }
 
     @Test
+    fun `a done task cannot be cancelled, and stays on the team page`() {
+        val task = assign("q1", ana)
+        asTenant { tasks.complete(QUESTION, "q1") }
+
+        mvc.delete("$TASKS/${task.id}") { header("Authorization", asOfficer()) }.andExpect {
+            status { isConflict() }
+            jsonPath("$.code") { value("TASK_ALREADY_DONE") }
+        }
+
+        mvc.get(TASKS) { header("Authorization", asOfficer()) }.andExpect {
+            jsonPath("$.length()") { value(1) }
+            jsonPath("$[0].status") { value("done") }
+        }
+        assertThat(events.of<TaskCancelled>()).isEmpty()
+        assertThat(audit(TASK_CANCELLED)).isEmpty()
+    }
+
+    @Test
     fun `a reminder is published at most once a day, and never for a done task`() {
         val task = assign("q1", ana, LocalDate.of(2026, 12, 10))
         val remind = { mvc.post("$TASKS/${task.id}/remind") { header("Authorization", asOfficer()) } }
