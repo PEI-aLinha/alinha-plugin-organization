@@ -94,6 +94,37 @@ class ConsultantsIntegrationTest {
     }
 
     @Test
+    fun `the phone still shows when the names fail in any other way`() {
+        contacts.listed[TenantId(tenant)] = listOf(ConsultantContact("marta", "marta@consultora.pt", "912345678"))
+        users.names["marta"] = "Marta Costa"
+        users.failWith = IllegalStateException("connection reset")
+
+        mvc.get(CONSULTANTS) { header("Authorization", bearer("responsible")) }.andExpect {
+            status { isOk() }
+            jsonPath("$[0].name") { doesNotExist() }
+            jsonPath("$[0].emergencyPhone") { value("912345678") }
+        }
+    }
+
+    @Test
+    fun `a consultant the directory answers as removed is listed without a name, after the named ones`() {
+        contacts.listed[TenantId(tenant)] = listOf(
+            ConsultantContact("sem-nome", "apoio@consultora.pt", "934567890"),
+            ConsultantContact("marta", "marta@consultora.pt", "912345678"),
+        )
+        users.names["marta"] = "Marta Costa"
+
+        mvc.get(CONSULTANTS) { header("Authorization", bearer("responsible")) }.andExpect {
+            status { isOk() }
+            jsonPath("$.length()") { value(2) }
+            jsonPath("$[0].name") { value("Marta Costa") }
+            jsonPath("$[1].name") { doesNotExist() }
+            jsonPath("$[1].email") { value("apoio@consultora.pt") }
+            jsonPath("$[1].emergencyPhone") { value("934567890") }
+        }
+    }
+
+    @Test
     fun `the identity provider failing on the consultants is a 503`() {
         contacts.fail = true
 
