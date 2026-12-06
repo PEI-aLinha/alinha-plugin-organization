@@ -1,6 +1,7 @@
 import { definePlugin } from '@alinha/plugin-sdk'
 import { Building2, ListTodo, Users } from 'lucide-react'
 import { OrganizationPage } from './pages/OrganizationPage'
+import { forgetAll } from './registration/draft'
 import { RegistrationWizard } from './registration/RegistrationWizard'
 import { ScopePage } from './scope/ScopePage'
 import { TasksPage } from './tasks/TasksPage'
@@ -25,6 +26,8 @@ const MANAGE = { resource: 'organization', action: 'edit' }
 export default definePlugin({
   id: 'organization',
   name: 'Organization',
+  // The registration draft holds company and contact data in clear text: it must not outlive the session.
+  onSignOut: forgetAll,
   routes: {
     onboarding: [
       { path: 'organization', handle: { title: 'Registo da organização', resource: 'organization', action: 'register' }, Component: RegistrationWizard },

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { DONE_TTL_MS, DRAFT_TTL_MS, clearDraft, forgetExpired, isEmptyForm, loadDraft, markRegistered, registration, saveDraft } from './draft'
+import { DONE_TTL_MS, DRAFT_TTL_MS, clearDraft, forgetAll, forgetExpired, isEmptyForm, loadDraft, markRegistered, registration, saveDraft } from './draft'
 import { EMPTY_ORGANIZATION } from './organizationForm'
 import { VALID } from '../test/fixtures'
 
@@ -131,5 +131,19 @@ describe('registration draft', () => {
     expect(loadDraft('u1')).toBeNull()
     expect(() => clearDraft('u1')).not.toThrow()
     expect(() => forgetExpired()).not.toThrow()
+  })
+
+  it('forgets every account\'s draft and mark on sign-out, and nothing else (alinha#221)', () => {
+    saveDraft('u1', VALID)
+    saveDraft('u2', VALID)
+    markRegistered('u1', 'Acme')
+    localStorage.setItem('appearance.theme', 'dark')
+
+    forgetAll()
+
+    expect(loadDraft('u1')).toBeNull()
+    expect(loadDraft('u2')).toBeNull()
+    expect(registration('u1')).toBeNull()
+    expect(localStorage.getItem('appearance.theme')).toBe('dark')
   })
 })
