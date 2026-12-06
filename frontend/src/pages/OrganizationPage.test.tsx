@@ -31,7 +31,11 @@ const PROFILE: OrganizationProfile = {
 const profileCalls = (api: PluginHost['api']) =>
   (api as unknown as ReturnType<typeof vi.fn>).mock.calls.filter(([path]) => path === '/organization/profile').length
 
-const renderPage = (api: PluginHost['api']) => renderWithHost(<OrganizationPage />, { host: { api } })
+/** The consultant's card on the page gets no consultant, so each test's `api` only has to answer for the profile. */
+const withoutConsultants = (api: PluginHost['api']) =>
+  ((path: string, init?: RequestInit) => (path === '/organization/consultants' ? Promise.resolve([]) : api(path, init))) as PluginHost['api']
+
+const renderPage = (api: PluginHost['api']) => renderWithHost(<OrganizationPage />, { host: { api: withoutConsultants(api) } })
 
 describe('OrganizationPage', () => {
   it('shows a loading state while the profile is on its way', () => {
@@ -146,7 +150,7 @@ describe('OrganizationPage', () => {
 
   it('shows the domain without a change link to someone who cannot edit', async () => {
     const api = vi.fn(async () => ({ ...PROFILE, domain: 'compagueda.pt' })) as unknown as PluginHost['api']
-    renderWithHost(<OrganizationPage />, { host: { api, can: () => false } })
+    renderWithHost(<OrganizationPage />, { host: { api: withoutConsultants(api), can: () => false } })
 
     expect(await screen.findByText('compagueda.pt')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /domínio/ })).not.toBeInTheDocument()

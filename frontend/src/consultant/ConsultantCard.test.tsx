@@ -1,4 +1,4 @@
-import { screen } from '@testing-library/react'
+import { screen, within } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import { ApiError, type PluginHost } from '@alinha/plugin-sdk'
 import { renderWithHost } from '../test/renderWithHost'
@@ -28,6 +28,20 @@ describe('ConsultantCard (organization#36)', () => {
     render([{ name: 'Marta Costa', email: null, emergencyPhone: phone }])
 
     expect(await screen.findByRole('link', { name: /912 345 678/ })).toHaveAttribute('href', 'tel:+351912345678')
+  })
+
+  it('shows every consultant, each with their own emergency phone', async () => {
+    render([
+      { name: 'Marta Costa', email: 'marta@consultora.pt', emergencyPhone: '912345678' },
+      { name: 'João Lopes', email: 'joao@consultora.pt', emergencyPhone: '934 567 890' },
+    ])
+
+    expect(await screen.findByText('Os seus consultores')).toBeInTheDocument()
+    const [marta, joao] = screen.getAllByRole('listitem')
+    expect(within(marta).getByText('Marta Costa')).toBeInTheDocument()
+    expect(within(marta).getByRole('link', { name: /912 345 678/ })).toHaveAttribute('href', 'tel:+351912345678')
+    expect(within(joao).getByText('João Lopes')).toBeInTheDocument()
+    expect(within(joao).getByRole('link', { name: /934 567 890/ })).toHaveAttribute('href', 'tel:+351934567890')
   })
 
   it('says a consultant is being assigned when there is none yet', async () => {

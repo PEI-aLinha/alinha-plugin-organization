@@ -12,8 +12,8 @@ export interface Consultant {
 }
 
 /**
- * The organization's consultant (US01), with the phone to call in an emergency (FR34). Shown to every member: in an
- * incident anyone in the company may need it. While no consultant is assigned yet, it says so.
+ * The organization's consultants (US01), each with the phone to call in an emergency (FR34). Shown to every member: in
+ * an incident anyone in the company may need it. While no consultant is assigned yet, it says so.
  */
 export function ConsultantCard({ className }: { className?: string }) {
   const consultants = useApiQuery<Consultant[]>(['organization', 'consultants'], '/organization/consultants')
@@ -28,8 +28,7 @@ export function ConsultantCard({ className }: { className?: string }) {
       </Card>
     )
   }
-  const consultant = consultants.data[0]
-  if (!consultant) {
+  if (consultants.data.length === 0) {
     return (
       <Card aria-labelledby={titleId} className={cn('flex flex-col gap-1.5', className)}>
         <Eyebrow><span id={titleId}>O seu consultor</span></Eyebrow>
@@ -37,10 +36,21 @@ export function ConsultantCard({ className }: { className?: string }) {
       </Card>
     )
   }
-  const name = consultant.name ?? 'O seu consultor'
   return (
     <Card aria-labelledby={titleId} className={cn('flex flex-col gap-3', className)}>
-      <Eyebrow><span id={titleId}>O seu consultor</span></Eyebrow>
+      <Eyebrow><span id={titleId}>{consultants.data.length > 1 ? 'Os seus consultores' : 'O seu consultor'}</span></Eyebrow>
+      <ul className="flex flex-col gap-4">
+        {consultants.data.map((consultant, index) => <ConsultantEntry key={consultant.email ?? `sem-email-${index}`} consultant={consultant} />)}
+      </ul>
+    </Card>
+  )
+}
+
+/** One consultant: name, e-mail and emergency phone, leaving out what they have not got. */
+function ConsultantEntry({ consultant }: { consultant: Consultant }) {
+  const name = consultant.name ?? 'O seu consultor'
+  return (
+    <li className="flex flex-col gap-3">
       <div className="flex items-center gap-3">
         <Avatar initials={initialsOf(name)} size={40} tone="dark" />
         <div className="min-w-0">
@@ -61,6 +71,6 @@ export function ConsultantCard({ className }: { className?: string }) {
           </a>
         )}
       </address>
-    </Card>
+    </li>
   )
 }
