@@ -12,17 +12,21 @@ export type Applies = components['schemas']['FrameworkApplicability']['applies']
 export type YesNo = 'yes' | 'no'
 
 /**
- * The applicability questions as the person answers them (organization#4). Yes/no questions start unanswered
- * (`null`) so nothing is assumed; the follow-up checkboxes only count when their question is answered "yes".
+ * The applicability questions as the person answers them (organization#4). Nothing is assumed: yes/no questions
+ * start unanswered (`null`), and the two lists (activities, special situations) need a tick or an explicit "none".
+ * The follow-up checkboxes only count when their question is answered "yes".
  */
 export interface ScopeForm {
   entityTypes: Nis2EntityType[]
   /** "None of these describes the company": ticked on purpose, so an empty list is never an oversight. */
   noEntityType: boolean
-  publicBody: YesNo | null
-  higherEducation: YesNo | null
-  criticalEntity: YesNo | null
-  significantImpact: YesNo | null
+  /** Special situations, ticked in one list: each is rare, so "none of these" is the usual answer. */
+  publicBody: boolean
+  higherEducation: boolean
+  criticalEntity: boolean
+  significantImpact: boolean
+  /** "None of these situations applies": ticked on purpose, like [noEntityType]. */
+  noSituation: boolean
   /** Euros as typed (spaces and dots allowed); optional. */
   balanceSheet: string
   processesPersonalData: YesNo | null
@@ -36,11 +40,17 @@ export interface ScopeForm {
   interactsOrGeneratesContent: boolean
 }
 
-export type ScopeErrors = Partial<Record<keyof ScopeForm, string>>
+/** A question that can show a message: a form field, or `situations` for the list of special situations. */
+export type ScopeErrorKey = keyof ScopeForm | 'situations'
+export type ScopeErrors = Partial<Record<ScopeErrorKey, string>>
+
+/** The special situations, in the order they are listed. */
+export const SITUATIONS = ['publicBody', 'higherEducation', 'criticalEntity', 'significantImpact'] as const
+export type Situation = (typeof SITUATIONS)[number]
 
 export const EMPTY_SCOPE_FORM: ScopeForm = {
   entityTypes: [], noEntityType: false,
-  publicBody: null, higherEducation: null, criticalEntity: null, significantImpact: null,
+  publicBody: false, higherEducation: false, criticalEntity: false, significantImpact: false, noSituation: false,
   balanceSheet: '',
   processesPersonalData: null,
   regularOrRiskyProcessing: false, specialOrCriminalData: false, largeScaleMonitoring: false, largeScaleSpecialData: false,
@@ -48,13 +58,11 @@ export const EMPTY_SCOPE_FORM: ScopeForm = {
   highRiskArea: false, interactsOrGeneratesContent: false,
 }
 
-const YES_NO_QUESTIONS = [
-  'publicBody', 'higherEducation', 'criticalEntity', 'significantImpact',
-  'processesPersonalData', 'usesAiSystems', 'providesAiSystems',
-] as const satisfies readonly (keyof ScopeForm)[]
+const YES_NO_QUESTIONS = ['processesPersonalData', 'usesAiSystems', 'providesAiSystems'] as const satisfies readonly (keyof ScopeForm)[]
 
 const ANSWER_REQUIRED = 'Escolha uma resposta.'
 const PICK_A_TYPE = 'Escolha pelo menos um tipo, ou indique que nenhum descreve a empresa.'
+const PICK_A_SITUATION = 'Escolha as situações que se aplicam, ou indique que nenhuma se aplica.'
 const EUROS_ONLY = 'Use só números, em euros e sem cêntimos. Exemplo: 18 500 000.'
 
 const yesNo = (value: boolean | undefined): YesNo => (value ? 'yes' : 'no')
@@ -77,13 +85,17 @@ export function fromAnswers(answers: Answers | null): ScopeForm {
   if (!answers) return EMPTY_SCOPE_FORM
   const { nis2, gdpr, aiAct } = answers
   const entityTypes = nis2.entityTypes ?? []
+  const situations: Record<Situation, boolean> = {
+    publicBody: answers.publicBody ?? false,
+    higherEducation: nis2.higherEducation ?? false,
+    criticalEntity: nis2.criticalEntity ?? false,
+    significantImpact: nis2.significantImpact ?? false,
+  }
   return {
     entityTypes,
     noEntityType: entityTypes.length === 0,
-    publicBody: yesNo(answers.publicBody),
-    higherEducation: yesNo(nis2.higherEducation),
-    criticalEntity: yesNo(nis2.criticalEntity),
-    significantImpact: yesNo(nis2.significantImpact),
+    ...situations,
+    noSituation: !SITUATIONS.some((k) => situations[k]),
     balanceSheet: answers.annualBalanceSheetEur == null ? '' : String(answers.annualBalanceSheetEur),
     processesPersonalData: yesNo(gdpr.processesPersonalData),
     regularOrRiskyProcessing: gdpr.regularOrRiskyProcessing ?? false,
@@ -101,6 +113,7 @@ export function fromAnswers(answers: Answers | null): ScopeForm {
 export function validateScope(form: ScopeForm): ScopeErrors {
   const errors: ScopeErrors = {}
   if (form.entityTypes.length === 0 && !form.noEntityType) errors.entityTypes = PICK_A_TYPE
+  if (!form.noSituation && !SITUATIONS.some((k) => form[k])) errors.situations = PICK_A_SITUATION
   for (const question of YES_NO_QUESTIONS) {
     if (form[question] === null) errors[question] = ANSWER_REQUIRED
   }
@@ -116,15 +129,16 @@ export function toAnswersBody(form: ScopeForm, version: number | null): AnswersB
   const personalData = form.processesPersonalData === 'yes'
   const ai = form.usesAiSystems === 'yes' || form.providesAiSystems === 'yes'
   const balanceSheet = euros(form.balanceSheet)
+  const situation = (key: Situation) => !form.noSituation && form[key]
   return {
     version,
-    publicBody: form.publicBody === 'yes',
+    publicBody: situation('publicBody'),
     annualBalanceSheetEur: balanceSheet ? Number(balanceSheet) : null,
     nis2: {
       entityTypes: form.noEntityType ? [] : form.entityTypes,
-      criticalEntity: form.criticalEntity === 'yes',
-      significantImpact: form.significantImpact === 'yes',
-      higherEducation: form.higherEducation === 'yes',
+      criticalEntity: situation('criticalEntity'),
+      significantImpact: situation('significantImpact'),
+      higherEducation: situation('higherEducation'),
     },
     gdpr: {
       processesPersonalData: personalData,
@@ -168,4 +182,24 @@ export function groupEntityTypes(options: EntityTypeOption[]): { suggested: Enti
     sections.set(key, section)
   }
   return { suggested, sections: [...sections.values()] }
+}
+
+export type ScopeStepId = 'activities' | 'situations' | 'personalData' | 'ai'
+
+/** The questions in steps, short enough to answer one at a time; each question belongs to exactly one step. */
+export const SCOPE_STEPS: ReadonlyArray<{ id: ScopeStepId; label: string; fields: readonly ScopeErrorKey[] }> = [
+  { id: 'activities', label: 'Atividades', fields: ['entityTypes', 'noEntityType'] },
+  { id: 'situations', label: 'Situações especiais', fields: ['situations', ...SITUATIONS, 'noSituation', 'balanceSheet'] },
+  { id: 'personalData', label: 'Dados de pessoas', fields: ['processesPersonalData', 'regularOrRiskyProcessing', 'specialOrCriminalData', 'largeScaleMonitoring', 'largeScaleSpecialData'] },
+  { id: 'ai', label: 'Inteligência artificial', fields: ['usesAiSystems', 'providesAiSystems', 'highRiskArea', 'interactsOrGeneratesContent'] },
+]
+
+/** The step that asks this question. */
+export function stepOfField(key: ScopeErrorKey): ScopeStepId {
+  return SCOPE_STEPS.find((s) => s.fields.includes(key))?.id ?? 'activities'
+}
+
+/** The messages of one step only, to check it before moving on. */
+export function validateStep(step: ScopeStepId, form: ScopeForm): ScopeErrors {
+  return Object.fromEntries(Object.entries(validateScope(form)).filter(([key]) => stepOfField(key as ScopeErrorKey) === step))
 }

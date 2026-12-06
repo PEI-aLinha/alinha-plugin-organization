@@ -6,30 +6,31 @@ import { SCOPE_ANSWERED, SCOPE_EMPTY } from '../test/scopeFixtures'
 import { ScopeQuestions } from './ScopeQuestions'
 import type { Scope } from './scopeForm'
 
-const QUESTIONS = {
-  publicBody: 'A empresa é uma entidade pública?',
-  higherEducation: 'É uma instituição de ensino superior?',
-  criticalEntity: 'Foi identificada pelo Estado como entidade crítica?',
-  significantImpact: 'Se o serviço da empresa parasse, isso afetaria seriamente a segurança, a saúde ou muitas outras empresas?',
-  personalData: 'A empresa guarda ou usa dados de pessoas (clientes, trabalhadores, contactos)?',
-  usesAi: 'A empresa usa ferramentas de IA no trabalho (por exemplo, ChatGPT ou Copilot)?',
-  providesAi: 'Desenvolve sistemas de IA e disponibiliza-os com o seu nome, pagos ou gratuitos?',
-} as const
+const CAR = 'Fabrico de veículos automóveis, reboques e semirreboques'
+const NO_ACTIVITY = 'Nenhuma destas atividades'
+const NO_SITUATION = 'Nenhuma destas situações'
+const PERSONAL_DATA = 'A empresa guarda ou usa dados de pessoas (clientes, trabalhadores, contactos)?'
+const USES_AI = 'A empresa usa ferramentas de inteligência artificial no trabalho?'
+const PROVIDES_AI = 'Desenvolve sistemas de IA e disponibiliza-os com o seu nome?'
+const HEALTH_DATA = 'Guarda dados de saúde, biométricos ou de registo criminal'
 
 const choose = (question: string, answer: 'Sim' | 'Não') =>
-  fireEvent.click(within(screen.getByRole('group', { name: question })).getByLabelText(answer))
+  fireEvent.click(within(screen.getByRole('group', { name: question })).getByRole('radio', { name: new RegExp(`^${answer}`) }))
+const tick = (label: string) => fireEvent.click(screen.getByLabelText(label))
+const proceed = () => fireEvent.click(screen.getByRole('button', { name: 'Continuar' }))
+const submit = () => fireEvent.click(screen.getByRole('button', { name: 'Ver o resultado' }))
+const stepTitle = () => screen.getByRole('heading', { level: 2 })
 
-const answerEverything = (personalData: 'Sim' | 'Não' = 'Não') => {
-  choose(QUESTIONS.publicBody, 'Não')
-  choose(QUESTIONS.higherEducation, 'Não')
-  choose(QUESTIONS.criticalEntity, 'Não')
-  choose(QUESTIONS.significantImpact, 'Não')
-  choose(QUESTIONS.personalData, personalData)
-  choose(QUESTIONS.usesAi, 'Não')
-  choose(QUESTIONS.providesAi, 'Não')
+/** Answers steps 1 and 2 with "none" and moves to step 3. */
+const passFirstTwoSteps = () => {
+  tick(NO_ACTIVITY)
+  proceed()
+  tick(NO_SITUATION)
+  proceed()
 }
 
-const submit = () => fireEvent.click(screen.getByRole('button', { name: 'Ver o resultado' }))
+const bodyOf = (api: PluginHost['api']) =>
+  JSON.parse((api as unknown as ReturnType<typeof vi.fn>).mock.calls[0][1].body as string)
 
 function renderQuestions(scope: Scope = SCOPE_EMPTY, api?: PluginHost['api']) {
   const onSaved = vi.fn()
@@ -38,23 +39,45 @@ function renderQuestions(scope: Scope = SCOPE_EMPTY, api?: PluginHost['api']) {
 }
 
 describe('ScopeQuestions', () => {
-  it('shows the suggested types first, unticked', () => {
+  it('asks one step at a time, starting with the activities likely in the sector, unticked', () => {
     renderQuestions()
 
-    const suggested = screen.getByRole('group', { name: 'Sugeridos pelo seu setor' })
-    const car = within(suggested).getByLabelText('Fabrico de veículos automóveis, reboques e semirreboques')
-    expect(car).not.toBeChecked()
-    expect(screen.getByText('Espaço')).toBeInTheDocument()
-    expect(screen.getByText('Energia')).toBeInTheDocument()
+    expect(stepTitle()).toHaveTextContent('Passo 1 de 4Atividades')
+    const likely = screen.getByRole('group', { name: 'Mais prováveis no seu setor' })
+    expect(within(likely).getByLabelText(CAR)).not.toBeChecked()
+    // The sector names the activity, never the legal reference.
+    expect(screen.getByLabelText(CAR)).toHaveAccessibleDescription('Indústria transformadora')
+    expect(screen.queryByText('Anexo II, 5.e)')).not.toBeInTheDocument()
+    expect(screen.queryByText(PERSONAL_DATA)).not.toBeInTheDocument()
   })
 
-  it('ticking "none" clears the ticked types, and ticking a type clears "none"', () => {
+  it('finds other activities by searching, without accents, and keeps a ticked one in sight', () => {
     renderQuestions()
-    const car = screen.getByLabelText('Fabrico de veículos automóveis, reboques e semirreboques')
-    const none = screen.getByLabelText('Nenhum destes descreve a empresa')
+
+    fireEvent.change(screen.getByLabelText('Procurar outra atividade'), { target: { value: 'eletricidade producao' } })
+    tick('Produção de eletricidade')
+    fireEvent.change(screen.getByLabelText('Procurar outra atividade'), { target: { value: '' } })
+
+    expect(within(screen.getByRole('group', { name: 'Mais prováveis no seu setor' })).getByLabelText('Produção de eletricidade')).toBeChecked()
+  })
+
+  it('says when a search finds nothing, and lists every activity by sector on request', () => {
+    renderQuestions()
+
+    fireEvent.change(screen.getByLabelText('Procurar outra atividade'), { target: { value: 'padaria' } })
+    expect(screen.getByText('Nenhuma atividade com essas palavras.')).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Ver todas as atividades por setor' }))
+    expect(screen.getByText('Espaço', { selector: 'summary' })).toBeInTheDocument()
+    expect(screen.getByText('Energia', { selector: 'summary' })).toBeInTheDocument()
+  })
+
+  it('ticking "none" clears the ticked activities, and ticking one clears "none"', () => {
+    renderQuestions()
+    const car = screen.getByLabelText(CAR)
+    const none = screen.getByLabelText(NO_ACTIVITY)
 
     fireEvent.click(car)
-    expect(car).toBeChecked()
     fireEvent.click(none)
     expect(none).toBeChecked()
     expect(car).not.toBeChecked()
@@ -62,87 +85,134 @@ describe('ScopeQuestions', () => {
     expect(none).not.toBeChecked()
   })
 
+  it('does not move on before the step is answered, and focuses its question', () => {
+    renderQuestions()
+
+    proceed()
+
+    expect(stepTitle()).toHaveTextContent('Atividades')
+    const group = screen.getByRole('group', { name: 'Mais prováveis no seu setor' })
+    expect(group).toHaveAttribute('aria-invalid', 'true')
+    expect(group).toHaveAccessibleDescription('Escolha pelo menos um tipo, ou indique que nenhum descreve a empresa.')
+    expect(within(group).getAllByRole('checkbox')[0]).toHaveFocus()
+  })
+
+  it('asks the special situations in one list, where "none" and a situation exclude each other', () => {
+    renderQuestions()
+    tick(NO_ACTIVITY)
+    proceed()
+
+    expect(stepTitle()).toHaveTextContent('Situações especiais')
+    expect(stepTitle()).toHaveFocus()
+    proceed()
+    expect(screen.getByText('Escolha as situações que se aplicam, ou indique que nenhuma se aplica.')).toBeInTheDocument()
+
+    tick('É uma entidade pública')
+    tick(NO_SITUATION)
+    expect(screen.getByLabelText('É uma entidade pública')).not.toBeChecked()
+    tick('É uma instituição de ensino superior')
+    expect(screen.getByLabelText(NO_SITUATION)).not.toBeChecked()
+  })
+
   it('shows personal-data details only after answering yes', () => {
     renderQuestions()
-    const detail = 'Trata dados de saúde, biométricos ou de registo criminal'
+    passFirstTwoSteps()
 
-    expect(screen.queryByLabelText(detail)).not.toBeInTheDocument()
-    choose(QUESTIONS.personalData, 'Sim')
-    expect(screen.getByLabelText(detail)).toBeInTheDocument()
+    expect(screen.queryByLabelText(HEALTH_DATA)).not.toBeInTheDocument()
+    choose(PERSONAL_DATA, 'Sim')
+    expect(screen.getByLabelText(HEALTH_DATA)).toBeInTheDocument()
   })
 
   it('shows AI details only when the company uses or provides AI', () => {
     renderQuestions()
-    const detail = 'Usa IA em recrutamento, crédito, seguros, educação ou identificação de pessoas'
+    passFirstTwoSteps()
+    choose(PERSONAL_DATA, 'Não')
+    proceed()
+    const detail = 'Para decidir sobre pessoas'
 
-    choose(QUESTIONS.usesAi, 'Não')
-    choose(QUESTIONS.providesAi, 'Não')
+    choose(USES_AI, 'Não')
+    choose(PROVIDES_AI, 'Não')
     expect(screen.queryByLabelText(detail)).not.toBeInTheDocument()
-    choose(QUESTIONS.providesAi, 'Sim')
+    choose(PROVIDES_AI, 'Sim')
     expect(screen.getByLabelText(detail)).toBeInTheDocument()
   })
 
-  it('blocks submit and shows the messages when questions are unanswered', () => {
-    const api = vi.fn() as unknown as PluginHost['api']
-    renderQuestions(SCOPE_EMPTY, api)
+  it('goes back with "Voltar" and the stepper; steps ahead are only reached with "Continuar"', () => {
+    renderQuestions()
+    passFirstTwoSteps()
 
-    submit()
-
-    expect(screen.getByText('Escolha pelo menos um tipo, ou indique que nenhum descreve a empresa.')).toBeInTheDocument()
-    expect(screen.getAllByText('Escolha uma resposta.')).toHaveLength(7)
-    expect(api).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('button', { name: 'Voltar' }))
+    expect(stepTitle()).toHaveTextContent('Situações especiais')
+    fireEvent.click(screen.getByRole('button', { name: /Atividades/ }))
+    expect(stepTitle()).toHaveTextContent('Atividades')
+    expect(screen.queryByRole('button', { name: /Situações especiais/ })).not.toBeInTheDocument()
   })
 
-  it('sends the answers and calls onSaved', async () => {
+  it('sends the answers at the end and calls onSaved', async () => {
     const api = vi.fn(async () => SCOPE_ANSWERED) as unknown as PluginHost['api']
     const { onSaved } = renderQuestions(SCOPE_EMPTY, api)
 
-    fireEvent.click(screen.getByLabelText('Fabrico de veículos automóveis, reboques e semirreboques'))
-    answerEverything('Sim')
-    fireEvent.click(screen.getByLabelText('Trata dados de saúde, biométricos ou de registo criminal'))
-    choose(QUESTIONS.personalData, 'Não') // the ticked detail must not be sent
+    tick(CAR)
+    proceed()
+    tick('O Estado identificou-a como entidade crítica')
+    proceed()
+    choose(PERSONAL_DATA, 'Sim')
+    tick(HEALTH_DATA)
+    choose(PERSONAL_DATA, 'Não') // the ticked detail must not be sent
+    proceed()
+    expect(api).not.toHaveBeenCalled()
+    choose(USES_AI, 'Não')
+    choose(PROVIDES_AI, 'Não')
     submit()
 
     await waitFor(() => expect(onSaved).toHaveBeenCalled())
     expect(api).toHaveBeenCalledWith('/organization/scope/answers', expect.objectContaining({ method: 'PUT' }))
-    const body = JSON.parse((api as unknown as ReturnType<typeof vi.fn>).mock.calls[0][1].body as string)
+    const body = bodyOf(api)
     expect(body.version).toBeNull()
-    expect(body.nis2.entityTypes).toEqual(['MOTOR_VEHICLE_MANUFACTURING'])
+    expect(body.publicBody).toBe(false)
+    expect(body.nis2).toEqual({ entityTypes: ['MOTOR_VEHICLE_MANUFACTURING'], criticalEntity: true, significantImpact: false, higherEducation: false })
     expect(body.gdpr).toEqual({
       processesPersonalData: false, regularOrRiskyProcessing: false, specialOrCriminalData: false,
       largeScaleMonitoring: false, largeScaleSpecialData: false,
     })
   })
 
-  it('starts from the saved answers and sends their version', async () => {
+  it('starts from the saved answers, so every step can be confirmed as it is', async () => {
     const api = vi.fn(async () => SCOPE_ANSWERED) as unknown as PluginHost['api']
     renderQuestions(SCOPE_ANSWERED, api)
 
-    expect(screen.getByLabelText('Fabrico de veículos automóveis, reboques e semirreboques')).toBeChecked()
-    expect(within(screen.getByRole('group', { name: QUESTIONS.personalData })).getByLabelText('Sim')).toBeChecked()
+    expect(screen.getByLabelText(CAR)).toBeChecked()
+    proceed()
+    expect(screen.getByLabelText(NO_SITUATION)).toBeChecked()
+    proceed()
+    expect(within(screen.getByRole('group', { name: PERSONAL_DATA })).getByRole('radio', { name: /^Sim/ })).toBeChecked()
+    proceed()
     submit()
 
     await waitFor(() => expect(api).toHaveBeenCalled())
-    const body = JSON.parse((api as unknown as ReturnType<typeof vi.fn>).mock.calls[0][1].body as string)
-    expect(body.version).toBe(1)
+    expect(bodyOf(api).version).toBe(1)
     expect(await screen.findByText('Respostas guardadas.')).toBeInTheDocument()
   })
 
-  it('shows the server field errors on a 422', async () => {
+  it('takes a server field error back to its step and drops it once the answer changes', async () => {
+    const message = 'Há um tipo de entidade que não existe. Recarregue a página e escolha de novo.'
     const api = vi.fn(async () => {
       throw new ApiError(422, '/organization/scope/answers', undefined, {
         code: 'VALIDATION_FAILED',
         detail: 'Há dados por corrigir.',
-        errors: [{ field: 'nis2.entityTypes', message: 'Há um tipo de entidade que não existe. Recarregue a página e escolha de novo.' }],
+        errors: [{ field: 'nis2.entityTypes', message }],
       })
     }) as PluginHost['api']
-    renderQuestions(SCOPE_EMPTY, api)
-
-    fireEvent.click(screen.getByLabelText('Nenhum destes descreve a empresa'))
-    answerEverything()
+    renderQuestions(SCOPE_ANSWERED, api)
+    proceed()
+    proceed()
+    proceed()
     submit()
 
-    expect(await screen.findByText('Há um tipo de entidade que não existe. Recarregue a página e escolha de novo.')).toBeInTheDocument()
+    expect(await screen.findByText(message)).toBeInTheDocument()
+    expect(stepTitle()).toHaveTextContent('Atividades')
+    tick(CAR)
+    expect(screen.queryByText(message)).not.toBeInTheDocument()
   })
 
   it('shows the conflict message on a 409', async () => {
@@ -153,42 +223,14 @@ describe('ScopeQuestions', () => {
       })
     }) as PluginHost['api']
     renderQuestions(SCOPE_ANSWERED, api)
+    proceed()
+    proceed()
+    proceed()
 
     submit()
 
     expect(await screen.findByText('Os dados foram alterados entretanto. Recarregue a página e volte a fazer as alterações.')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Carregar as respostas atuais' })).toBeInTheDocument()
     expect(screen.getByText('Ao carregar, as respostas desta página são substituídas pelas que estão guardadas.')).toBeInTheDocument()
-  })
-
-  it('drops a server message once its question changes', async () => {
-    const message = 'Há um tipo de entidade que não existe. Recarregue a página e escolha de novo.'
-    const api = vi.fn(async () => {
-      throw new ApiError(422, '/organization/scope/answers', undefined, {
-        code: 'VALIDATION_FAILED',
-        detail: 'Há dados por corrigir.',
-        errors: [{ field: 'nis2.entityTypes', message }],
-      })
-    }) as PluginHost['api']
-    renderQuestions(SCOPE_EMPTY, api)
-    fireEvent.click(screen.getByLabelText('Nenhum destes descreve a empresa'))
-    answerEverything()
-    submit()
-    expect(await screen.findByText(message)).toBeInTheDocument()
-
-    fireEvent.click(screen.getByLabelText('Fabrico de veículos automóveis, reboques e semirreboques'))
-
-    expect(screen.queryByText(message)).not.toBeInTheDocument()
-  })
-
-  it('ties the entity-type message to its group and focuses it after a failed submit', () => {
-    renderQuestions()
-
-    submit()
-
-    const group = screen.getByRole('group', { name: 'Atividades da empresa' })
-    expect(group).toHaveAttribute('aria-invalid', 'true')
-    expect(group).toHaveAccessibleDescription('Escolha pelo menos um tipo, ou indique que nenhum descreve a empresa.')
-    expect(within(group).getAllByRole('checkbox')[0]).toHaveFocus()
   })
 })

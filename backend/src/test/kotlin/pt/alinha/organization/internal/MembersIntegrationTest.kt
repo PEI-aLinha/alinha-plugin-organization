@@ -2,11 +2,13 @@ package pt.alinha.organization.internal
 
 import com.jayway.jsonpath.JsonPath
 import org.assertj.core.api.Assertions.assertThat
+import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc
+import org.springframework.http.HttpStatus
 import org.springframework.http.MediaType
 import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.test.context.DynamicPropertyRegistry
@@ -16,12 +18,14 @@ import org.springframework.test.web.servlet.ResultActionsDsl
 import org.springframework.test.web.servlet.delete
 import org.springframework.test.web.servlet.get
 import org.springframework.test.web.servlet.post
+import org.springframework.web.ErrorResponseException
 import pt.alinha.pluginapi.TenantId
 import java.util.UUID
 
 private const val MEMBERS = "/api/organization/members"
 private const val INVITATIONS = "/api/organization/invitations"
 private const val ACCEPT = "/api/organization/invitations/accept"
+private const val PREVIEW = "/api/organization/invitations/preview"
 
 /** The team endpoints on the core's real TenantMembership, RBAC and tenant resolution; only Keycloak is a fake. */
 @SpringBootTest(classes = [OrganizationTestApplication::class])
@@ -39,6 +43,8 @@ class MembersIntegrationTest {
     @Autowired private lateinit var mvc: MockMvc
     @Autowired private lateinit var directory: FakeIdentityMembership
     @Autowired private lateinit var jdbc: JdbcTemplate
+    @Autowired private lateinit var users: FakeUserDirectory
+    @Autowired private lateinit var identity: FakeIdentityDirectory
 
     private var tenant = UUID.randomUUID()
     private lateinit var officer: String
@@ -49,6 +55,9 @@ class MembersIntegrationTest {
         officer = UUID.randomUUID().toString()
         directory.add(officer, TenantId(tenant), "responsible")
     }
+
+    @AfterEach
+    fun resetNames() = users.reset()
 
     private fun bearer(role: String, sub: String = UUID.randomUUID().toString()) =
         if (role == "registrant") "Bearer registrant.$sub" else "Bearer $role.$sub.$tenant"
@@ -64,6 +73,31 @@ class MembersIntegrationTest {
         header("Authorization", bearer("registrant", sub))
         contentType = MediaType.APPLICATION_JSON
         content = """{"token": "$token"}"""
+    }
+
+    private fun freshNif(): String {
+        val base = (10_000_000 + (Math.random() * 89_999_999).toInt()).toString()
+        val sum = base.mapIndexed { i, c -> c.digitToInt() * (9 - i) }.sum()
+        val rest = sum % 11
+        return base + (if (rest < 2) 0 else 11 - rest)
+    }
+
+    /** Registers an organization called [name] through the API and returns its tenant, where its profile lives. */
+    private fun registered(name: String): UUID {
+        val founder = UUID.randomUUID().toString()
+        mvc.post("/api/organization/registration") {
+            header("Authorization", "Bearer registrant.$founder")
+            contentType = MediaType.APPLICATION_JSON
+            content = """
+                {"name": "$name", "nif": "${freshNif()}", "cae": "29320", "sector": "industria",
+                 "subsector": "automoveis", "services": "Fabrico de componentes para a indústria automóvel.",
+                 "employees": 120, "turnover": 18500000,
+                 "address": {"street": "Rua da Zona Industrial, 45", "postalCode": "3750-750", "city": "Águeda"},
+                 "contacts": {"phone": "234600120", "email": "geral@compagueda.pt"},
+                 "permanentContact": {"name": "Rui Santos", "phone": "912345678"}}
+            """.trimIndent()
+        }.andExpect { status { isCreated() } }
+        return identity.assigned.last { it.first == founder }.second.value
     }
 
     private fun issued(email: String): Pair<String, String> {
@@ -92,6 +126,113 @@ class MembersIntegrationTest {
             jsonPath("$[1].role") { value("analyst") }
         }
         mvc.get(INVITATIONS) { header("Authorization", bearer("responsible", officer)) }.andExpect { jsonPath("$.length()") { value(0) } }
+    }
+
+    private fun preview(token: String, sub: String): ResultActionsDsl = mvc.post(PREVIEW) {
+        header("Authorization", bearer("registrant", sub))
+        contentType = MediaType.APPLICATION_JSON
+        content = """{"token": "$token"}"""
+    }
+
+    @Test
+    fun `the invitee sees who invited them before accepting, and nothing changes (organization#38)`() {
+        val sub = UUID.randomUUID().toString()
+        val (_, token) = issued("$sub@empresa.pt")
+        users.names[officer] = "Rui Santos"
+
+        preview(token, sub).andExpect {
+            status { isOk() }
+            jsonPath("$.invitedByName") { value("Rui Santos") }
+            jsonPath("$.expiresAt") { exists() }
+            jsonPath("$.organizationName") { isEmpty() }
+        }
+        mvc.get(INVITATIONS) { header("Authorization", bearer("responsible", officer)) }.andExpect { jsonPath("$.length()") { value(1) } }
+        accept(token, sub).andExpect { status { isNoContent() } }
+    }
+
+    @Test
+    fun `the preview names the inviting organization, read as that organization`() {
+        registered("Outra Empresa, S.A.")
+        tenant = registered("Componentes Águeda, Lda.")
+        directory.add(officer, TenantId(tenant), "responsible")
+        val sub = UUID.randomUUID().toString()
+        val (_, token) = issued("$sub@empresa.pt")
+
+        preview(token, sub).andExpect {
+            status { isOk() }
+            jsonPath("$.organizationName") { value("Componentes Águeda, Lda.") }
+        }
+    }
+
+    @Test
+    fun `another organization's profile never shows in the preview`() {
+        registered("Outra Empresa, S.A.")
+        val sub = UUID.randomUUID().toString()
+        val (_, token) = issued("$sub@empresa.pt")
+
+        preview(token, sub).andExpect {
+            status { isOk() }
+            jsonPath("$.organizationName") { isEmpty() }
+        }
+    }
+
+    @Test
+    fun `the preview still answers without the inviter's name when the identity provider is down`() {
+        val sub = UUID.randomUUID().toString()
+        val (_, token) = issued("$sub@empresa.pt")
+        users.names[officer] = "Rui Santos"
+        users.failWith = ErrorResponseException(HttpStatus.SERVICE_UNAVAILABLE)
+
+        preview(token, sub).andExpect {
+            status { isOk() }
+            jsonPath("$.invitedByName") { isEmpty() }
+            jsonPath("$.expiresAt") { exists() }
+        }
+    }
+
+    @Test
+    fun `the preview still answers without the inviter's name when the directory fails in any other way`() {
+        val sub = UUID.randomUUID().toString()
+        val (_, token) = issued("$sub@empresa.pt")
+        users.names[officer] = "Rui Santos"
+        users.failWith = IllegalStateException("connection reset")
+
+        preview(token, sub).andExpect {
+            status { isOk() }
+            jsonPath("$.invitedByName") { isEmpty() }
+            jsonPath("$.expiresAt") { exists() }
+        }
+    }
+
+    @Test
+    fun `an inviter whose account is gone is not named`() {
+        val sub = UUID.randomUUID().toString()
+        val (_, token) = issued("$sub@empresa.pt")
+
+        preview(token, sub).andExpect {
+            status { isOk() }
+            jsonPath("$.invitedByName") { isEmpty() }
+        }
+    }
+
+    @Test
+    fun `a preview for another email or an unknown token gives nothing away`() {
+        val (_, token) = issued("ana@empresa.pt")
+
+        preview(token, UUID.randomUUID().toString()).andExpect {
+            status { isForbidden() }
+            jsonPath("$.code") { value("INVITATION_FOR_ANOTHER_EMAIL") }
+            jsonPath("$.invitedByName") { doesNotExist() }
+        }
+        preview("nao-existe", UUID.randomUUID().toString()).andExpect {
+            status { isNotFound() }
+            jsonPath("$.code") { value("INVITATION_NOT_FOUND") }
+        }
+        mvc.post(PREVIEW) {
+            header("Authorization", bearer("analyst"))
+            contentType = MediaType.APPLICATION_JSON
+            content = """{"token": "$token"}"""
+        }.andExpect { status { isForbidden() } }
     }
 
     @Test

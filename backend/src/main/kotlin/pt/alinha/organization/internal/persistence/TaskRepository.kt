@@ -14,6 +14,7 @@ interface TaskRepository : JpaRepository<TaskEntity, UUID> {
     fun findByTypeAndReference(type: String, reference: String): TaskEntity?
     fun findByType(type: String): List<TaskEntity>
     fun findByAssignee(assignee: String): List<TaskEntity>
+    fun findByIdAndAssignee(id: UUID, assignee: String): TaskEntity?
 
     /**
      * Inserts the task unless the tenant already has one for (type, reference) (`task_work_uq`): 1 when inserted,
