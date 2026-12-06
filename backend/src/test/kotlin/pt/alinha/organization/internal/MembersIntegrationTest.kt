@@ -139,6 +139,31 @@ class MembersIntegrationTest {
     }
 
     @Test
+    fun `the preview still answers without the inviter's name when the directory fails in any other way`() {
+        val sub = UUID.randomUUID().toString()
+        val (_, token) = issued("$sub@empresa.pt")
+        users.names[officer] = "Rui Santos"
+        users.failWith = IllegalStateException("connection reset")
+
+        preview(token, sub).andExpect {
+            status { isOk() }
+            jsonPath("$.invitedByName") { isEmpty() }
+            jsonPath("$.expiresAt") { exists() }
+        }
+    }
+
+    @Test
+    fun `an inviter whose account is gone is not named`() {
+        val sub = UUID.randomUUID().toString()
+        val (_, token) = issued("$sub@empresa.pt")
+
+        preview(token, sub).andExpect {
+            status { isOk() }
+            jsonPath("$.invitedByName") { isEmpty() }
+        }
+    }
+
+    @Test
     fun `a preview for another email or an unknown token gives nothing away`() {
         val (_, token) = issued("ana@empresa.pt")
 

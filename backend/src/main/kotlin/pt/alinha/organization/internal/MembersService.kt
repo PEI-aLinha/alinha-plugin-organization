@@ -2,7 +2,6 @@ package pt.alinha.organization.internal
 
 import org.slf4j.LoggerFactory
 import org.springframework.stereotype.Service
-import org.springframework.web.ErrorResponseException
 import pt.alinha.core.identity.DisplayNameKind
 import pt.alinha.core.identity.UserDirectory
 import pt.alinha.core.tenant.IssuedInvitation
@@ -61,11 +60,14 @@ class MembersService(
         InvitationPreviewView(organizations.currentProfile()?.name, inviterName(invitation.invitedBy), invitation.expiresAt)
     }
 
-    /** The inviter's name, or null rather than failing the page: the invitation itself is still good. */
+    /**
+     * The inviter's name, or null rather than failing the page: the invitation itself is still good. Any failure of the
+     * directory counts, not only the identity provider's 503: the name is a nicety, the preview is not.
+     */
     private fun inviterName(subject: String): String? = try {
         users.names(listOf(subject))[subject]?.takeIf { it.kind == DisplayNameKind.PERSON }?.name
-    } catch (e: ErrorResponseException) {
-        log.warn("Could not name the inviter of an invitation: {}", e.message)
+    } catch (e: RuntimeException) {
+        log.warn("Could not name the inviter of an invitation: {}", e.toString())
         null
     }
 
