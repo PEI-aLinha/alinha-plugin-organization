@@ -212,7 +212,7 @@ class ConsultantAssignedCollector {
     TenantWebConfig::class, TenantResolutionInterceptor::class, JwtTenantContext::class,
     HibernateTenantResolver::class, CorrelationIdFilter::class, ScopedCorrelationContext::class, TenantProvisioner::class, RegistrationRateLimiter::class, AuditActor::class, JpaAuditTrail::class,
     OrganizationPlugin::class, OrganizationService::class, OrganizationController::class, OrganizationProblems::class,
-    ApplicabilityRules::class, ScopeService::class, ScopeController::class,
+    ApplicabilityRules::class, ScopeService::class, ScopeController::class, OrganizationAssistantContext::class,
     TaskService::class, TaskController::class,
     AsyncListenersConfig::class, ConsultantAssignmentListener::class,
     TenantMembershipService::class, MembersService::class, MembersController::class,
