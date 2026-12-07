@@ -73,7 +73,7 @@ class OrganizationAssistantContextTest {
         return base + (if (rest < 2) 0 else 11 - rest)
     }
 
-    private fun registered(name: String, answered: Boolean = true): TenantId {
+    private fun registered(name: String, answered: Boolean = true, scopeAnswers: String = SCOPE_ANSWERS): TenantId {
         identity.assigned.clear()
         mvc.post("/api/organization/registration") {
             header("Authorization", "Bearer registrant.${UUID.randomUUID()}")
@@ -85,10 +85,18 @@ class OrganizationAssistantContextTest {
             mvc.put("/api/organization/scope/answers") {
                 header("Authorization", "Bearer responsible.${UUID.randomUUID()}.${tenant.value}")
                 contentType = MediaType.APPLICATION_JSON
-                content = SCOPE_ANSWERS
+                content = scopeAnswers
             }.andExpect { status { isOk() } }
         }
         return tenant
+    }
+
+    private fun qualified(tenant: TenantId, classification: String) {
+        mvc.put("/api/organization/scope/qualification") {
+            header("Authorization", "Bearer responsible.${UUID.randomUUID()}.${tenant.value}")
+            contentType = MediaType.APPLICATION_JSON
+            content = """{"classification": "$classification", "actDate": "2026-01-15", "actReference": "CNCS/QA/2026/0042"}"""
+        }.andExpect { status { isOk() } }
     }
 
     /** Asks as [tenant], outside a request, as the core would bind it. */
@@ -152,5 +160,43 @@ class OrganizationAssistantContextTest {
     @Test
     fun `is null before the organization is registered`() {
         assertThat(contextFor(TenantId(UUID.randomUUID()), "organization:read")).isNull()
+    }
+
+    @Test
+    fun `is null when the session's tenant is not the caller's`() {
+        val session = registered("Sessão, Lda.")
+        val caller = TenantId(UUID.randomUUID())
+
+        RequestContextHolder.resetRequestAttributes()
+        val section = tenants.runAs(session) {
+            provider.contextFor(AssistantCaller(caller, GrantedPermissions(setOf("organization:read"))))
+        }
+
+        assertThat(section).isNull()
+    }
+
+    @Test
+    fun `lists the frameworks still to confirm apart from the applicable ones`() {
+        // A public body: NIS2 is for the consultant to confirm with the CNCS (Applies.REVIEW).
+        val tenant = registered("Câmara Exemplo", scopeAnswers = SCOPE_ANSWERS.replace("\"publicBody\": false", "\"publicBody\": true"))
+
+        val facts = contextFor(tenant, "organization:read")!!.facts
+
+        assertThat(facts).contains(
+            AssistantFact("Enquadramentos a confirmar", "NIS2 / QNRCS"),
+            AssistantFact("Classificação NIS2", "Por avaliar (indicativa)"),
+        )
+        assertThat(facts.single { it.label == "Enquadramentos aplicáveis" }.value).doesNotContain("NIS2")
+    }
+
+    @Test
+    fun `gives the official CNCS classification over the indicative one`() {
+        val tenant = registered("Componentes Águeda, Lda.")
+        qualified(tenant, "essential")
+
+        val facts = contextFor(tenant, "organization:read")!!.facts
+
+        assertThat(facts).contains(AssistantFact("Classificação NIS2", "Essencial (oficial, do CNCS)"))
+        assertThat(facts).doesNotContain(AssistantFact("Classificação NIS2", "Importante (indicativa)"))
     }
 }
