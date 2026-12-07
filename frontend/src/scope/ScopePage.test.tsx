@@ -15,7 +15,7 @@ const renderPage = (api: PluginHost['api'], canEdit = true) =>
 describe('ScopePage', () => {
   it('the assistant is opened without a control', async () => {
     const api = vi.fn(async (path: string, init?: RequestInit) => {
-      if (path === '/api/ai/assistant/ask' && init?.method === 'POST') {
+      if (path === '/ai/assistant/ask' && init?.method === 'POST') {
         return {
           text: 'O RGPD aplica-se às empresas que tratam dados de pessoas.',
           sources: ['RGPD, art. 2.º, n.º 1'],
@@ -33,8 +33,8 @@ describe('ScopePage', () => {
     fireEvent.change(screen.getByLabelText('A sua pergunta'), { target: { value: 'O RGPD aplica-se-me?' } })
     fireEvent.click(screen.getByRole('button', { name: 'Enviar' }))
 
-    await waitFor(() => expect(api.mock.calls.map(([path]) => path)).toContain('/api/ai/assistant/ask'))
-    const [, init] = api.mock.calls.find(([path]) => path === '/api/ai/assistant/ask')!
+    await waitFor(() => expect(api.mock.calls.map(([path]) => path)).toContain('/ai/assistant/ask'))
+    const [, init] = api.mock.calls.find(([path]) => path === '/ai/assistant/ask')!
     expect(JSON.parse((init as RequestInit).body as string)).toEqual({ question: 'O RGPD aplica-se-me?' })
     expect(await screen.findByText(/O RGPD aplica-se às empresas/)).toBeInTheDocument()
   })
@@ -52,7 +52,7 @@ describe('ScopePage', () => {
   it('shows the message the backend sent when the assistant fails', async () => {
     const unavailable = 'O assistente não está disponível de momento. Tente mais tarde ou pergunte ao seu consultor.'
     const api = vi.fn(async (path: string) => {
-      if (path === '/api/ai/assistant/ask') throw new ApiError(503, path, undefined, { code: 'ASSISTANT_UNAVAILABLE', detail: unavailable })
+      if (path === '/ai/assistant/ask') throw new ApiError(503, path, undefined, { code: 'ASSISTANT_UNAVAILABLE', detail: unavailable })
       return SCOPE_ANSWERED
     }) as unknown as PluginHost['api']
     renderWithHost(<ScopePage />, { toasts: true, host: { api } })
@@ -71,7 +71,7 @@ describe('ScopePage', () => {
     // A 403 can happen mid-session (the role changed) and a 422 names a bad page context: both must reach the person,
     // not a generic "try again".
     const api = vi.fn(async (path: string) => {
-      if (path === '/api/ai/assistant/ask') throw new ApiError(status, path, undefined, { code: 'PROBLEM', detail })
+      if (path === '/ai/assistant/ask') throw new ApiError(status, path, undefined, { code: 'PROBLEM', detail })
       return SCOPE_ANSWERED
     }) as unknown as PluginHost['api']
     renderWithHost(<ScopePage />, { toasts: true, host: { api } })

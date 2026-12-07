@@ -35,7 +35,7 @@ export function ScopePage() {
   // message shown on failure is the backend's own, in Portuguese (errorMessage), not the technical one.
   const ask = async (question: string): Promise<AssistantAnswer> => {
     try {
-      return await api<AssistantAnswer>('/api/ai/assistant/ask', {
+      return await api<AssistantAnswer>('/ai/assistant/ask', {
         method: 'POST',
         body: JSON.stringify({ question }),
       })
