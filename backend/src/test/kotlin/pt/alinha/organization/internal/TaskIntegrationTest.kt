@@ -309,11 +309,25 @@ class TaskIntegrationTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = ["https://evil.example/x", "/assessment/a1", "//evil.example", "assessment/../admin", "a?b=1", "a//b", "a/"])
+    @ValueSource(
+        strings = [
+            "https://evil.example/x", "/assessment/a1", "//evil.example", "assessment/../admin", "a?b=1", "a//b", "a/",
+            "assessment/./a1", "..", ".hidden", "a/.b",
+        ],
+    )
     fun `a link must stay inside the client area`(link: String) {
         assertThrows<IllegalArgumentException> {
             asTenant { tasks.assign(TaskAssignment(QUESTION, LABEL, "q1", "Responder", ana, link = link)) }
         }
+    }
+
+    @Test
+    fun `a link may name a catalogue id with dots`() {
+        val link = "assessment/0b9f2c1e-7d3a-4f5b-9c8d-1e2f3a4b5c6d/questions/GV.OC-01-Q1"
+
+        val task = asTenant { tasks.assign(TaskAssignment(QUESTION, LABEL, "q1", "Responder", ana, link = link)) }
+
+        assertThat(task.link).isEqualTo(link)
     }
 
     @ParameterizedTest
