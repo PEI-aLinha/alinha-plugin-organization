@@ -99,7 +99,7 @@ class TeamTaskIntegrationTest {
     private fun audit(action: String): List<String> = jdbc.queryForList(
         "select details::text from audit.audit_event where tenant_id = ? and action = ?",
         String::class.java, tenant.value, action,
-    )
+    ).requireNoNulls()
 
     @Test
     fun `the designated officer lists every task of the organization, open ones first`() {

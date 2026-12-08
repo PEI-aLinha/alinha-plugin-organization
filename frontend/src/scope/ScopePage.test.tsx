@@ -1,4 +1,4 @@
-import { fireEvent, screen, within } from '@testing-library/react'
+import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import { ApiError, type PluginHost } from '@alinha/plugin-sdk'
 import { renderWithHost } from '../test/renderWithHost'
@@ -13,6 +13,76 @@ const renderPage = (api: PluginHost['api'], canEdit = true) =>
   renderWithHost(<ScopePage />, { toasts: true, host: { api, can: (_resource, action = 'read') => action === 'read' || canEdit } })
 
 describe('ScopePage', () => {
+  it('the assistant is opened without a control', async () => {
+    const api = vi.fn(async (path: string, init?: RequestInit) => {
+      if (path === '/ai/assistant/ask' && init?.method === 'POST') {
+        return {
+          text: 'O RGPD aplica-se às empresas que tratam dados de pessoas.',
+          sources: ['RGPD, art. 2.º, n.º 1'],
+          notAnswered: false,
+          aiGenerated: true,
+          generatedAt: '2026-12-02T10:00:00Z',
+          consultantEmail: null,
+        }
+      }
+      return SCOPE_ANSWERED
+    }) as unknown as PluginHost['api'] & ReturnType<typeof vi.fn>
+    renderWithHost(<ScopePage />, { toasts: true, host: { api } })
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Perguntar ao assistente' }))
+    fireEvent.change(screen.getByLabelText('A sua pergunta'), { target: { value: 'O RGPD aplica-se-me?' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Enviar' }))
+
+    await waitFor(() => expect(api.mock.calls.map(([path]) => path)).toContain('/ai/assistant/ask'))
+    const [, init] = api.mock.calls.find(([path]) => path === '/ai/assistant/ask')!
+    expect(JSON.parse((init as RequestInit).body as string)).toEqual({ question: 'O RGPD aplica-se-me?' })
+    expect(await screen.findByText(/O RGPD aplica-se às empresas/)).toBeInTheDocument()
+  })
+
+  it('does not offer the assistant to someone without assistant:ask', async () => {
+    renderWithHost(<ScopePage />, {
+      toasts: true,
+      host: { api: returning(SCOPE_ANSWERED), can: (resource) => resource !== 'assistant' },
+    })
+
+    await screen.findByRole('region', { name: 'Entidade importante' })
+    expect(screen.queryByRole('button', { name: 'Perguntar ao assistente' })).not.toBeInTheDocument()
+  })
+
+  it('shows the message the backend sent when the assistant fails', async () => {
+    const unavailable = 'O assistente não está disponível de momento. Tente mais tarde ou pergunte ao seu consultor.'
+    const api = vi.fn(async (path: string) => {
+      if (path === '/ai/assistant/ask') throw new ApiError(503, path, undefined, { code: 'ASSISTANT_UNAVAILABLE', detail: unavailable })
+      return SCOPE_ANSWERED
+    }) as unknown as PluginHost['api']
+    renderWithHost(<ScopePage />, { toasts: true, host: { api } })
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Perguntar ao assistente' }))
+    fireEvent.change(screen.getByLabelText('A sua pergunta'), { target: { value: 'O RGPD aplica-se-me?' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Enviar' }))
+
+    expect(await screen.findByText(unavailable)).toBeInTheDocument()
+  })
+
+  it.each([
+    [403, 'Não tem permissão para usar o assistente.'],
+    [422, 'A pergunta não pode ser respondida com os dados desta página.'],
+  ])('shows the detail the backend sent on a %i from the assistant', async (status, detail) => {
+    // A 403 can happen mid-session (the role changed) and a 422 names a bad page context: both must reach the person,
+    // not a generic "try again".
+    const api = vi.fn(async (path: string) => {
+      if (path === '/ai/assistant/ask') throw new ApiError(status, path, undefined, { code: 'PROBLEM', detail })
+      return SCOPE_ANSWERED
+    }) as unknown as PluginHost['api']
+    renderWithHost(<ScopePage />, { toasts: true, host: { api } })
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Perguntar ao assistente' }))
+    fireEvent.change(screen.getByLabelText('A sua pergunta'), { target: { value: 'O RGPD aplica-se-me?' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Enviar' }))
+
+    expect(await screen.findByText(detail)).toBeInTheDocument()
+  })
+
   it('shows a loading state while the scope is on its way', () => {
     renderPage(vi.fn(() => new Promise<never>(() => {})) as PluginHost['api'])
 

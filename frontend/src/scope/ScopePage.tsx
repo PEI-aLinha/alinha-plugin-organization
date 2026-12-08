@@ -1,8 +1,8 @@
 import { useState } from 'react'
 import { Link } from 'react-router'
 import { ArrowLeft, Scale } from 'lucide-react'
-import { ApiError, useApiQuery, useHost } from '@alinha/plugin-sdk'
-import { EmptyState, ErrorState, PageHeader, SkeletonRows, buttonClass } from '@alinha/ui'
+import { ApiError, errorMessage, useApiQuery, useHost } from '@alinha/plugin-sdk'
+import { EmptyState, ErrorState, LegalAssistant, PageHeader, SkeletonRows, buttonClass, type AssistantAnswer } from '@alinha/ui'
 import { QualificationModal } from './QualificationModal'
 import { ScopeQuestions } from './ScopeQuestions'
 import { ScopeResult } from './ScopeResult'
@@ -19,7 +19,7 @@ const isNotRegistered = (error: unknown) =>
  * classification and the laws that apply, and the official CNCS qualification, which overrides the suggestion.
  */
 export function ScopePage() {
-  const { can } = useHost()
+  const { api, can } = useHost()
   const canEdit = can('organization', 'edit')
   const scope = useApiQuery<Scope>(['organization', 'scope'], '/organization/scope')
   const [editing, setEditing] = useState(false)
@@ -31,7 +31,27 @@ export function ScopePage() {
       <ArrowLeft className="size-4" aria-hidden />Voltar à organização
     </Link>
   )
-  const header = <PageHeader title={TITLE} subtitle={SUBTITLE} actions={back} />
+  // FR21: the scope is not about one control, so the question carries no framework, control id or version. The
+  // message shown on failure is the backend's own, in Portuguese (errorMessage), not the technical one.
+  const ask = async (question: string): Promise<AssistantAnswer> => {
+    try {
+      return await api<AssistantAnswer>('/ai/assistant/ask', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ question }),
+      })
+    } catch (error) {
+      throw new Error(errorMessage(error), { cause: error })
+    }
+  }
+  const header = (
+    <PageHeader title={TITLE} subtitle={SUBTITLE} actions={
+      <>
+        {can('assistant', 'ask') && <LegalAssistant onAsk={ask} />}
+        {back}
+      </>
+    } />
+  )
 
   if (scope.isPending) {
     return <>{header}<SkeletonRows rows={6} label="A carregar o âmbito regulatório…" /></>
