@@ -24,7 +24,10 @@ private const val OTHER_FREE_NIF = "509000053"
 private const val INVALID_NIF = "123"
 private val CLIENTS = AtomicInteger()
 
-/** A refused registration costs no attempt of the allowance, but is not unlimited (alinha#220). */
+/**
+ * Which refused registrations cost an attempt (alinha#220): invalid data costs none, but a NIF already registered does,
+ * so the 409 cannot be used to find out, unthrottled, which NIFs are registered.
+ */
 @SpringBootTest(classes = [OrganizationTestApplication::class])
 @AutoConfigureMockMvc
 class RegistrationAttemptsIntegrationTest {
@@ -40,12 +43,12 @@ class RegistrationAttemptsIntegrationTest {
     private val clientAddress = "10.0.0.${CLIENTS.incrementAndGet()}"
 
     @Test
-    fun `a NIF already registered leaves the allowance and still runs into the account's ceiling`() {
+    fun `a NIF already registered uses up an attempt of the allowance`() {
         register(UUID.randomUUID().toString()).andExpect { status { isCreated() } }
         val other = UUID.randomUUID().toString()
 
-        // More refusals than the allowance, so each was given back to it; up to the ceiling, which they count toward.
-        repeat(ACCOUNT_CEILING) {
+        // Each 409 costs an attempt, so the allowance runs out long before the account's ceiling.
+        repeat(ALLOWANCE) {
             register(other).andExpect {
                 status { isConflict() }
                 jsonPath("$.code") { value("NIF_ALREADY_REGISTERED") }

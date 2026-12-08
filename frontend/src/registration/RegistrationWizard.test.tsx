@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { fireEvent, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, screen, waitFor } from '@testing-library/react'
 import { ApiError, type PluginHost } from '@alinha/plugin-sdk'
 import { loadDraft, markRegistered, registration, saveDraft } from './draft'
 import { EMPTY_ORGANIZATION } from './organizationForm'
@@ -295,15 +295,24 @@ describe('RegistrationWizard', () => {
   })
 
   it('lets the person try again once the wait has passed', async () => {
-    saveDraft('u1', VALID)
-    const api = vi.fn(async () => {
-      throw new ApiError(429, '/organization/registration', undefined, { code: 'TOO_MANY_REGISTRATIONS' }, { retryAfter: 1 })
-    }) as unknown as PluginHost['api']
-    renderWithHost(<RegistrationWizard />, { url: '/?step=summary', host: { api } })
-    click('Registar organização')
+    // Only the countdown's clock is fake: the request and findByRole keep their real timers.
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'] })
+    try {
+      saveDraft('u1', VALID)
+      const api = vi.fn(async () => {
+        throw new ApiError(429, '/organization/registration', undefined, { code: 'TOO_MANY_REGISTRATIONS' }, { retryAfter: 1 })
+      }) as unknown as PluginHost['api']
+      renderWithHost(<RegistrationWizard />, { url: '/?step=summary', host: { api } })
+      click('Registar organização')
 
-    expect(await screen.findByRole('alert')).toHaveTextContent('Pode tentar de novo dentro de 1 segundo.')
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Registar organização' })).toBeEnabled(), { timeout: 3000 })
+      expect(await screen.findByRole('alert')).toHaveTextContent('Pode tentar de novo dentro de 1 segundo.')
+      expect(screen.getByRole('button', { name: 'Registar organização' })).toBeDisabled()
+      act(() => vi.advanceTimersByTime(1000))
+      expect(screen.getByRole('alert')).toHaveTextContent('Já pode tentar de novo.')
+      expect(screen.getByRole('button', { name: 'Registar organização' })).toBeEnabled()
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it('shows the plain message, not the server text, for an unexpected server error', async () => {

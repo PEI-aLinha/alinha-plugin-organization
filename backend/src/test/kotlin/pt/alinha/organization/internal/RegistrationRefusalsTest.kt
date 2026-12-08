@@ -6,18 +6,20 @@ import pt.alinha.core.tenant.RejectedInput
 import pt.alinha.organization.internal.domain.FieldError
 
 /**
- * Refusing what the person sent costs no registration attempt (alinha#220): correcting a form never locks anyone out.
- * The core gives the attempt back for any [RejectedInput] (its own tests); these are the plugin's refusals.
+ * Which of the plugin's refusals the core gives back to the allowance (alinha#220). The behaviour end to end, through
+ * the core's limiter, is in [RegistrationAttemptsIntegrationTest].
  */
 class RegistrationRefusalsTest {
 
     @Test
-    fun `a NIF already registered and invalid data are refusals of the input`() {
-        val refusals = listOf(
-            NifAlreadyRegisteredException(),
-            InvalidOrganizationException(listOf(FieldError("nif", "O NIF tem 9 dígitos."))),
-        )
+    fun `invalid data reveals nothing, so it is a refusal of the input`() {
+        val invalid = InvalidOrganizationException(listOf(FieldError("nif", "O NIF tem 9 dígitos.")))
 
-        assertThat(refusals).allSatisfy { assertThat(it).isInstanceOf(RejectedInput::class.java) }
+        assertThat(invalid).isInstanceOf(RejectedInput::class.java)
+    }
+
+    @Test
+    fun `a NIF already registered is not, so probing NIFs costs attempts`() {
+        assertThat(NifAlreadyRegisteredException()).isNotInstanceOf(RejectedInput::class.java)
     }
 }
