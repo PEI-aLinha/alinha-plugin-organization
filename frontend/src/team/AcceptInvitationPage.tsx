@@ -4,6 +4,7 @@ import { useLocation } from 'react-router'
 import { MailOpen } from 'lucide-react'
 import { ApiError, errorMessage, useApiMutation, useHost } from '@alinha/plugin-sdk'
 import { Button, Card, EmptyState } from '@alinha/ui'
+import { tooManyAttemptsMessage, useRetryWait } from '../shared/retryWait'
 
 /**
  * `/onboarding/invitation#<token>`: a new account joins the organization that invited it (organization#6, ADR 0007).
@@ -27,6 +28,8 @@ export function AcceptInvitationPage() {
       }
     },
   })
+  // After too many attempts, the button stays off until the server's Retry-After has passed (alinha#220).
+  const waitLeft = useRetryWait(accept.error)
 
   let content
   if (!token) {
@@ -36,7 +39,8 @@ export function AcceptInvitationPage() {
       </EmptyState>
     )
   } else {
-    const error = accept.isError ? acceptError(accept.error) : refreshError ? errorMessage(refreshError) : null
+    const acceptFailure = accept.isError ? tooManyAttemptsMessage(accept.error, waitLeft) ?? acceptError(accept.error) : null
+    const error = acceptFailure ?? (refreshError ? errorMessage(refreshError) : null)
     content = (
       <Card className="flex flex-col gap-5 px-7 py-7 max-md:px-5">
         <header className="flex flex-col gap-2">
@@ -47,7 +51,8 @@ export function AcceptInvitationPage() {
         </header>
         {error && <p role="alert" className="rounded-[10px] bg-risk-high px-3.5 py-2.5 text-[0.8125rem] font-semibold text-risk-high-ink">{error}</p>}
         <div>
-          <Button loading={accept.isPending} disabled={accept.isSuccess && !refreshError}
+          {/* The wait is for accepting only: retrying the session refresh is not rate limited. */}
+          <Button loading={accept.isPending} disabled={(accept.isSuccess && !refreshError) || (!refreshError && waitLeft > 0)}
             onClick={() => (refreshError ? void retryRefresh() : accept.mutate({ token }))}>
             {refreshError ? 'Tentar de novo' : 'Aceitar convite'}
           </Button>

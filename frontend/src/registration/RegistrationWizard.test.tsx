@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { fireEvent, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, screen, waitFor } from '@testing-library/react'
 import { ApiError, type PluginHost } from '@alinha/plugin-sdk'
 import { loadDraft, markRegistered, registration, saveDraft } from './draft'
 import { EMPTY_ORGANIZATION } from './organizationForm'
@@ -270,11 +270,49 @@ describe('RegistrationWizard', () => {
   it('shows the server message when registering is not possible right now', async () => {
     saveDraft('u1', VALID)
     const api = vi.fn(async () => {
-      throw problem(429, { code: 'TOO_MANY_REGISTRATIONS', detail: 'Foram feitas demasiadas tentativas de registo. Tente novamente mais tarde.' })
+      throw problem(429, { code: 'TOO_MANY_REGISTRATIONS', detail: 'Foram feitas demasiadas tentativas. Tente novamente mais tarde.' })
     }) as unknown as PluginHost['api']
     renderWithHost(<RegistrationWizard />, { url: '/?step=summary', host: { api } })
     click('Registar organização')
-    expect(await screen.findByRole('alert')).toHaveTextContent('Foram feitas demasiadas tentativas de registo.')
+    expect(await screen.findByRole('alert')).toHaveTextContent('Foram feitas demasiadas tentativas. Tente novamente mais tarde.')
+  })
+
+  it('says how long to wait after too many attempts and keeps the button off until then', async () => {
+    saveDraft('u1', VALID)
+    let calls = 0
+    const api = vi.fn(async () => {
+      calls += 1
+      throw new ApiError(429, '/organization/registration', undefined,
+        { code: 'TOO_MANY_REGISTRATIONS', detail: 'Foram feitas demasiadas tentativas. Tente novamente mais tarde.' }, { retryAfter: 3434 })
+    }) as unknown as PluginHost['api']
+    renderWithHost(<RegistrationWizard />, { url: '/?step=summary', host: { api } })
+    click('Registar organização')
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Pode tentar de novo dentro de 58 minutos.')
+    expect(screen.getByRole('button', { name: 'Registar organização' })).toBeDisabled()
+    click('Registar organização')
+    expect(calls).toBe(1)
+  })
+
+  it('lets the person try again once the wait has passed', async () => {
+    // Only the countdown's clock is fake: the request and findByRole keep their real timers.
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'] })
+    try {
+      saveDraft('u1', VALID)
+      const api = vi.fn(async () => {
+        throw new ApiError(429, '/organization/registration', undefined, { code: 'TOO_MANY_REGISTRATIONS' }, { retryAfter: 1 })
+      }) as unknown as PluginHost['api']
+      renderWithHost(<RegistrationWizard />, { url: '/?step=summary', host: { api } })
+      click('Registar organização')
+
+      expect(await screen.findByRole('alert')).toHaveTextContent('Pode tentar de novo dentro de 1 segundo.')
+      expect(screen.getByRole('button', { name: 'Registar organização' })).toBeDisabled()
+      act(() => vi.advanceTimersByTime(1000))
+      expect(screen.getByRole('alert')).toHaveTextContent('Já pode tentar de novo.')
+      expect(screen.getByRole('button', { name: 'Registar organização' })).toBeEnabled()
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it('shows the plain message, not the server text, for an unexpected server error', async () => {
