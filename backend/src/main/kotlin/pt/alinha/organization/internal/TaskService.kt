@@ -43,8 +43,12 @@ class TaskRemindedRecentlyException : RuntimeException("Task reminded recently")
 class TaskAlreadyDoneException : RuntimeException("Task already done")
 
 private val TYPE = Regex("^[a-z][a-z0-9-]{0,49}$")
-/** A path inside the client area (`assessment/<id>`): no scheme, host, dots or query, so it cannot lead elsewhere. */
-private val LINK = Regex("^[A-Za-z0-9_-]+(/[A-Za-z0-9_-]+)*$")
+/**
+ * A path inside the client area (`assessment/<id>/questions/GV.OC-01-Q1`): no scheme, host or query, and no segment
+ * starting with a dot (so no `.` or `..`), so it cannot lead elsewhere. Dots inside a segment are allowed: catalogue
+ * ids have them (assessment#4).
+ */
+private val LINK = Regex("^[A-Za-z0-9_-][A-Za-z0-9._-]*(/[A-Za-z0-9_-][A-Za-z0-9._-]*)*$")
 private const val MAX_REFERENCE = 200
 private const val MAX_TYPE_LABEL = 60
 private const val MAX_TITLE = 200
