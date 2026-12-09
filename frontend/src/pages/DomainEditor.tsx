@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import type { components } from '@alinha/api-client'
 import { ApiError, errorMessage, fieldErrors, useApiMutation, useHost } from '@alinha/plugin-sdk'
-import { Button, Field, TextInput } from '@alinha/ui'
+import { Button, Field, TextInput, useToast } from '@alinha/ui'
 import { normalizeDomain } from '../registration/domain'
 import { DOMAIN_INVALID } from '../registration/organizationForm'
 
@@ -33,11 +33,15 @@ export function DomainEditor({ profile }: { profile: OrganizationProfile }) {
   const [editing, setEditing] = useState(false)
   const [typed, setTyped] = useState(profile.domain ?? '')
   const [error, setError] = useState<string>()
+  const toast = useToast()
   const save = useApiMutation<OrganizationProfileUpdate, OrganizationProfile>({
     method: 'PUT',
     path: '/organization/profile',
     invalidates: [['organization', 'profile']],
-    onSuccess: () => setEditing(false),
+    onSuccess: () => {
+      setEditing(false)
+      toast.show('Domínio guardado.', 'success')
+    },
     onError: (e) => setError(fieldErrors(e).domain ?? errorMessage(e)),
   })
 

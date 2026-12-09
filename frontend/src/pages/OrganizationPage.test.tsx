@@ -35,7 +35,7 @@ const profileCalls = (api: PluginHost['api']) =>
 const withoutConsultants = (api: PluginHost['api']) =>
   ((path: string, init?: RequestInit) => (path === '/organization/consultants' ? Promise.resolve([]) : api(path, init))) as PluginHost['api']
 
-const renderPage = (api: PluginHost['api']) => renderWithHost(<OrganizationPage />, { host: { api: withoutConsultants(api) } })
+const renderPage = (api: PluginHost['api']) => renderWithHost(<OrganizationPage />, { toasts: true, host: { api: withoutConsultants(api) } })
 
 describe('OrganizationPage', () => {
   it('shows a loading state while the profile is on its way', () => {
@@ -118,6 +118,7 @@ describe('OrganizationPage', () => {
     await vi.waitFor(() => expect(api).toHaveBeenCalledWith('/organization/profile', expect.objectContaining({ method: 'PUT' })))
     const put = (api as unknown as ReturnType<typeof vi.fn>).mock.calls.find(([, init]) => init?.method === 'PUT')
     expect(JSON.parse(put?.[1]?.body as string)).toMatchObject({ version: 1, nif: '509180027', domain: 'compagueda.pt' })
+    expect(await screen.findByText('Domínio guardado.')).toBeInTheDocument()
   })
 
   it('refuses something that is not a domain without calling the server', async () => {
@@ -150,7 +151,7 @@ describe('OrganizationPage', () => {
 
   it('shows the domain without a change link to someone who cannot edit', async () => {
     const api = vi.fn(async () => ({ ...PROFILE, domain: 'compagueda.pt' })) as unknown as PluginHost['api']
-    renderWithHost(<OrganizationPage />, { host: { api: withoutConsultants(api), can: () => false } })
+    renderWithHost(<OrganizationPage />, { toasts: true, host: { api: withoutConsultants(api), can: () => false } })
 
     expect(await screen.findByText('compagueda.pt')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /domínio/ })).not.toBeInTheDocument()

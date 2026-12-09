@@ -1,6 +1,6 @@
 import { useId, useState, type FormEvent } from 'react'
 import { errorMessage, fieldErrors, formatDate, useApiMutation } from '@alinha/plugin-sdk'
-import { Button, Field, Modal, Note, TextInput } from '@alinha/ui'
+import { Button, Field, Modal, Note, TextInput, useToast } from '@alinha/ui'
 import { invitationLink, TEAM_KEY, type IssuedInvitation } from './types'
 
 /**
@@ -12,9 +12,11 @@ export function InviteModal({ initialEmail = '', onClose }: { initialEmail?: str
   const [email, setEmail] = useState(initialEmail)
   const [missing, setMissing] = useState(false)
   const [copied, setCopied] = useState(false)
+  const toast = useToast()
   const invite = useApiMutation<{ email: string }, IssuedInvitation>({
     path: '/organization/invitations',
     invalidates: [[...TEAM_KEY]],
+    onSuccess: (issued) => toast.show(`Convite criado para ${issued.email}.`, 'success'),
   })
 
   const submit = (e: FormEvent) => {

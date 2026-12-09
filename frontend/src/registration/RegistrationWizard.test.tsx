@@ -55,6 +55,21 @@ describe('RegistrationWizard', () => {
     expect(screen.getByLabelText('Código CAE principal')).toHaveAttribute('placeholder', 'Ex.: 29320')
   })
 
+  it('explains NIF and CAE in an (i) instead of a hint under the field (organization#41)', () => {
+    renderWithHost(<RegistrationWizard />)
+
+    expect(screen.queryByText('9 dígitos.')).not.toBeInTheDocument()
+    const tip = screen.getByRole('button', { name: 'Sobre o NIF' })
+    expect(tip).toHaveAttribute('aria-expanded', 'false')
+    fireEvent.click(tip)
+    expect(tip).toHaveAttribute('aria-expanded', 'true')
+    expect(screen.getByRole('tooltip')).toHaveTextContent('São 9 dígitos')
+    fireEvent.keyDown(tip, { key: 'Escape' })
+    expect(tip).toHaveAttribute('aria-expanded', 'false')
+    // The tip is not part of the field's name.
+    expect(screen.getByLabelText('NIF')).toBeInTheDocument()
+  })
+
   it('goes through every step to the summary, with the step in the URL', async () => {
     const { router } = renderWithHost(<RegistrationWizard />)
     fillCompany()
