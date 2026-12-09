@@ -149,11 +149,11 @@ describe('ScopePage', () => {
   it('shows "O que implica" on the laws that apply and none on the one that does not', async () => {
     renderPage(returning(SCOPE_NOT_COVERED))
 
-    const nis2 = (await screen.findByRole('heading', { name: 'NIS2' })).closest('[aria-labelledby]')!
+    const nis2 = (await screen.findByRole('heading', { name: 'NIS2' })).closest<HTMLElement>('[aria-labelledby]')!
     expect(within(nis2).queryByText('O que implica')).not.toBeInTheDocument()
-    const gdpr = screen.getByRole('heading', { name: 'RGPD' }).closest('[aria-labelledby]')!
+    const gdpr = screen.getByRole('heading', { name: 'RGPD' }).closest<HTMLElement>('[aria-labelledby]')!
     expect(within(gdpr).getByText('O que implica')).toBeInTheDocument()
-    expect(within(gdpr).getByText('Comunicar fugas de dados à CNPD em 72 horas.')).toBeInTheDocument()
+    expect(within(gdpr).getByText('Comunicar fugas de dados à CNPD em 72 horas, quando há risco para as pessoas.')).toBeInTheDocument()
   })
 
   it('keeps the dark NIS2 card for a covered company and a light one for "Não abrangida"', async () => {

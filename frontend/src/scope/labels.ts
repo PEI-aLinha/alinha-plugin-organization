@@ -76,7 +76,7 @@ export const IMPLICATIONS: Record<string, Partial<Record<Applies, string[]>>> = 
     yes: [
       'Informar as pessoas sobre que dados guarda, para quê e durante quanto tempo.',
       'Proteger os dados, por exemplo com acessos controlados e cópias de segurança.',
-      'Comunicar fugas de dados à CNPD em 72 horas.',
+      'Comunicar fugas de dados à CNPD em 72 horas, quando há risco para as pessoas.',
     ],
     review: ['O consultor confirma consigo se o RGPD se aplica e que obrigações tem.'],
   },

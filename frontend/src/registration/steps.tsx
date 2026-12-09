@@ -28,13 +28,14 @@ function TextField({ step: { form, errors, onChange }, name, label, tip, tipLabe
   const field = (
     <Field label={label} error={errors[name]}>
       {(p) => (
-        <TextInput id={p.id} aria-describedby={p.describedBy} aria-required={p.required} invalid={p.invalid}
+        <TextInput id={p.id} aria-describedby={[p.describedBy, tip ? `tip-${name}` : undefined].filter(Boolean).join(' ') || undefined} aria-required={p.required} invalid={p.invalid}
           name={name} value={form[name]} onChange={(e) => onChange({ [name]: e.target.value })} {...extra} />
       )}
     </Field>
   )
   if (!tip) return field
-  return <div className="relative">{field}<InfoTip label={tipLabel ?? 'Mais informação'}>{tip}</InfoTip></div>
+  // The tip also reaches the input itself, so a screen reader reads the format rules (9 digits, no cents) on focus.
+  return <div className="relative">{field}<span id={`tip-${name}`} className="sr-only">{tip}</span><InfoTip label={tipLabel ?? 'Mais informação'}>{tip}</InfoTip></div>
 }
 
 function CompanyStep(props: StepProps) {
