@@ -1,13 +1,17 @@
 package pt.alinha.organization.internal
 
 import org.slf4j.LoggerFactory
+import org.springframework.beans.factory.ObjectProvider
 import org.springframework.stereotype.Service
+import org.springframework.transaction.support.TransactionTemplate
 import pt.alinha.core.identity.DisplayNameKind
 import pt.alinha.core.identity.UserDirectory
 import pt.alinha.core.tenant.IssuedInvitation
 import pt.alinha.core.tenant.PendingInvitation
 import pt.alinha.core.tenant.TenantMember
 import pt.alinha.core.tenant.TenantMembership
+import pt.alinha.organization.api.AnalystInvitation
+import pt.alinha.organization.api.InvitationMailer
 import pt.alinha.organization.api.OrganizationApi
 import java.time.Instant
 import java.util.UUID
@@ -26,13 +30,16 @@ data class InvitationPreviewView(val organizationName: String?, val invitedByNam
  * endpoints and who may call them (`member:read`, `member:manage`, `invitation:accept`).
  *
  * Not @Transactional: each `TenantMembership` call opens its own transaction, with its audit entry, and some of them
- * call the identity provider, which must not happen inside a transaction of ours.
+ * call the identity provider, which must not happen inside a transaction of ours. The one transaction of our own is
+ * short and comes after the invitation's has committed: it only lets the [InvitationMailer] queue the e-mail.
  */
 @Service
 class MembersService(
     private val membership: TenantMembership,
     private val organizations: OrganizationApi,
     private val users: UserDirectory,
+    private val mailer: ObjectProvider<InvitationMailer>,
+    private val tx: TransactionTemplate,
 ) {
     private val log = LoggerFactory.getLogger(javaClass)
 
@@ -48,7 +55,26 @@ class MembersService(
     fun invite(email: String): IssuedInvitation {
         val normalized = email.trim().lowercase()
         if (membership.members().any { it.email?.lowercase() == normalized }) throw AlreadyMemberException()
-        return membership.invite(email)
+        val invitation = membership.invite(email)
+        sendEmail(invitation)
+        return invitation
+    }
+
+    /**
+     * Queues the invitation e-mail after the invitation has committed, so a failure here never undoes it: the link is
+     * still shown to the inviter. Logs only the id and the exception's class, since the message may quote the secret
+     * and the e-mail address is personal data.
+     */
+    private fun sendEmail(invitation: IssuedInvitation) {
+        try {
+            tx.executeWithoutResult {
+                mailer.ifAvailable?.send(
+                    AnalystInvitation(invitation.id, invitation.email, invitation.token, invitation.expiresAt),
+                )
+            }
+        } catch (e: RuntimeException) {
+            log.warn("Could not queue the e-mail of invitation {}: {}", invitation.id, e.javaClass.simpleName)
+        }
     }
 
     fun revokeInvitation(id: UUID) = membership.revokeInvitation(id)

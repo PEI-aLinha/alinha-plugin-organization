@@ -5,6 +5,9 @@ import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.extension.ExtendWith
+import org.springframework.boot.test.system.CapturedOutput
+import org.springframework.boot.test.system.OutputCaptureExtension
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc
@@ -30,6 +33,7 @@ private const val PREVIEW = "/api/organization/invitations/preview"
 /** The team endpoints on the core's real TenantMembership, RBAC and tenant resolution; only Keycloak is a fake. */
 @SpringBootTest(classes = [OrganizationTestApplication::class])
 @AutoConfigureMockMvc
+@ExtendWith(OutputCaptureExtension::class)
 class MembersIntegrationTest {
     companion object {
         @DynamicPropertySource
@@ -45,6 +49,7 @@ class MembersIntegrationTest {
     @Autowired private lateinit var jdbc: JdbcTemplate
     @Autowired private lateinit var users: FakeUserDirectory
     @Autowired private lateinit var identity: FakeIdentityDirectory
+    @Autowired private lateinit var mailer: FakeInvitationMailer
 
     private var tenant = UUID.randomUUID()
     private lateinit var officer: String
@@ -57,7 +62,10 @@ class MembersIntegrationTest {
     }
 
     @AfterEach
-    fun resetNames() = users.reset()
+    fun resetNames() {
+        users.reset()
+        mailer.failWith = null
+    }
 
     private fun bearer(role: String, sub: String = UUID.randomUUID().toString()) =
         if (role == "registrant") "Bearer registrant.$sub" else "Bearer $role.$sub.$tenant"
@@ -103,6 +111,33 @@ class MembersIntegrationTest {
     private fun issued(email: String): Pair<String, String> {
         val body = invite(email).andExpect { status { isCreated() } }.andReturn().response.contentAsString
         return JsonPath.read<String>(body, "$.id") to JsonPath.read(body, "$.token")
+    }
+
+    @Test
+    fun `inviting an analyst sends the invitation e-mail with its secret`() {
+        val (id, token) = issued("convidado-${UUID.randomUUID()}@empresa.pt")
+        val sent = mailer.sent.single { it.id.toString() == id }
+        assertThat(sent.token).isEqualTo(token)
+        assertThat(sent.email).startsWith("convidado-")
+        assertThat(sent.toString()).doesNotContain(token).doesNotContain("@")
+    }
+
+    @Test
+    fun `an invitation whose e-mail cannot be queued still stands, and the secret is not logged`(output: CapturedOutput) {
+        mailer.failWith = IllegalStateException("smtp said no to secret-in-message")
+        val email = "falha-${UUID.randomUUID()}@empresa.pt"
+        val body = invite(email).andExpect { status { isCreated() } }.andReturn().response.contentAsString
+        val token = JsonPath.read<String>(body, "$.token")
+        mvc.get(INVITATIONS) { header("Authorization", bearer("responsible", officer)) }
+            .andExpect { jsonPath("$[?(@.email == '$email')]") { exists() } }
+        assertThat(output.all).doesNotContain(token).doesNotContain(email).doesNotContain("secret-in-message")
+    }
+
+    @Test
+    fun `the invitation secret is not in the audit trail`() {
+        val (_, token) = issued("auditoria-${UUID.randomUUID()}@empresa.pt")
+        val audit = jdbc.queryForList("select cast(details as text) from audit.audit_event", String::class.java)
+        assertThat(audit.joinToString()).doesNotContain(token)
     }
 
     @Test
