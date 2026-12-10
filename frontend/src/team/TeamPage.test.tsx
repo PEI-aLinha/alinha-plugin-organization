@@ -82,6 +82,7 @@ describe('TeamPage', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Criar convite' }))
 
     expect(await screen.findByText('Convite criado')).toBeInTheDocument()
+    expect(await screen.findByText('Convite criado para ana@compagueda.pt.')).toBeInTheDocument()
     expect(screen.getByLabelText('Link do convite')).toHaveValue(invitationLink('segredo-123'))
     expect(invitationLink('segredo-123', 'https://alinha.pt')).toBe('https://alinha.pt/onboarding/invitation#segredo-123')
     const post = calls.find((c) => c.init?.method === 'POST')!
@@ -141,6 +142,7 @@ describe('TeamPage', () => {
 
     await waitFor(() => expect(calls.some((c) => c.init?.method === 'DELETE')).toBe(true))
     expect(calls.find((c) => c.init?.method === 'DELETE')!.path).toBe('/organization/members/u-pedro')
+    expect(await screen.findByText('Pessoa removida da equipa.')).toBeInTheDocument()
   })
 
   it('cancels a pending invitation after confirming', async () => {
@@ -151,6 +153,7 @@ describe('TeamPage', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Cancelar convite' }))
 
     await waitFor(() => expect(calls.find((c) => c.init?.method === 'DELETE')?.path).toBe('/organization/invitations/inv-1'))
+    expect(await screen.findByText('Convite cancelado.')).toBeInTheDocument()
   })
 
   it('offers no changes without member:manage', async () => {

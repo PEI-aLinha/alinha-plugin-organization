@@ -58,6 +58,38 @@ export const FRAMEWORKS: Record<string, { name: string; fullName: string; summar
   },
 }
 
+/**
+ * "O que implica" per law, by what the rules concluded (text from the prototype, `scope/regulatoryScope.ts`; the
+ * advisors confirm it in review). Nothing for "no": the card then shows the reason alone. The NIS2 deadlines are the
+ * incident-notification ones of the RJC; the RGPD one is art. 33.
+ */
+export const IMPLICATIONS: Record<string, Partial<Record<Applies, string[]>>> = {
+  'nis2-qnrcs': {
+    yes: [
+      'Registar a empresa no CNCS e nomear um responsável de cibersegurança.',
+      'Gerir os riscos de cibersegurança e aprovar as medidas na administração.',
+      'Comunicar incidentes graves ao CNCS em 24 horas.',
+    ],
+    review: ['O consultor confirma consigo se a lei de cibersegurança se aplica e, se sim, que obrigações tem.'],
+  },
+  gdpr: {
+    yes: [
+      'Informar as pessoas sobre que dados guarda, para quê e durante quanto tempo.',
+      'Proteger os dados, por exemplo com acessos controlados e cópias de segurança.',
+      'Comunicar fugas de dados à CNPD em 72 horas, quando há risco para as pessoas.',
+    ],
+    review: ['O consultor confirma consigo se o RGPD se aplica e que obrigações tem.'],
+  },
+  'ai-act': {
+    yes: [
+      'Garantir que quem usa estas ferramentas sabe usá-las com cuidado, por exemplo sem colar dados de clientes.',
+      'Avisar as pessoas quando falam com uma máquina ou veem conteúdos feitos com IA.',
+      'Nos usos de alto risco, uma pessoa tem de rever as decisões e as pessoas afetadas têm de ser informadas.',
+    ],
+    review: ['O consultor confirma consigo se o uso que a empresa faz de IA tem regras próprias.'],
+  },
+}
+
 export const MYCIBER_REMINDER =
   'Isto é uma sugestão. A qualificação oficial é atribuída pelo CNCS depois de a empresa se registar na plataforma ' +
   'MyCiber. Quando a receber, registe-a aqui.'

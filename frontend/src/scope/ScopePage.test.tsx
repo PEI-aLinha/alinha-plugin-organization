@@ -146,6 +146,25 @@ describe('ScopePage', () => {
     )).toBeInTheDocument()
   })
 
+  it('shows "O que implica" on the laws that apply and none on the one that does not', async () => {
+    renderPage(returning(SCOPE_NOT_COVERED))
+
+    const nis2 = (await screen.findByRole('heading', { name: 'NIS2' })).closest<HTMLElement>('[aria-labelledby]')!
+    expect(within(nis2).queryByText('O que implica')).not.toBeInTheDocument()
+    const gdpr = screen.getByRole('heading', { name: 'RGPD' }).closest<HTMLElement>('[aria-labelledby]')!
+    expect(within(gdpr).getByText('O que implica')).toBeInTheDocument()
+    expect(within(gdpr).getByText('Comunicar fugas de dados à CNPD em 72 horas, quando há risco para as pessoas.')).toBeInTheDocument()
+  })
+
+  it('keeps the dark NIS2 card for a covered company and a light one for "Não abrangida"', async () => {
+    const covered = renderPage(returning(SCOPE_ANSWERED))
+    expect(await screen.findByRole('region', { name: 'Entidade importante' })).toHaveClass('bg-brand-deep')
+    covered.unmount()
+
+    renderPage(returning(SCOPE_NOT_COVERED))
+    expect(await screen.findByRole('region', { name: 'Não abrangida' })).not.toHaveClass('bg-brand-deep')
+  })
+
   it('shows what the classification implies', async () => {
     renderPage(returning(SCOPE_ANSWERED))
 

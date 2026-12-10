@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { UserPlus, Users } from 'lucide-react'
 import { errorMessage, formatDate, useApiMutation, useApiQuery, useHost } from '@alinha/plugin-sdk'
-import { Avatar, Badge, Button, Card, DataTable, EmptyState, ErrorState, initialsOf, Modal, PageHeader, SkeletonRows, type ColumnDef } from '@alinha/ui'
+import { Avatar, Badge, Button, Card, DataTable, EmptyState, ErrorState, initialsOf, Modal, PageHeader, SkeletonRows, useToast, type ColumnDef } from '@alinha/ui'
 import { AssignedTasks } from './AssignedTasks'
 import { InviteModal } from './InviteModal'
 import { ROLE_LABEL, TEAM_KEY, type Invitation, type Member } from './types'
@@ -136,13 +136,17 @@ function MemberCard({ member, me, onRemove }: { member: Member; me: boolean; onR
 }
 
 function ConfirmModal({ confirm, onClose }: { confirm: Confirm; onClose: () => void }) {
+  const toast = useToast()
   const action = useApiMutation<void, unknown>({
     method: 'DELETE',
     path: confirm.kind === 'remove'
       ? `/organization/members/${encodeURIComponent(confirm.member.id)}`
       : `/organization/invitations/${encodeURIComponent(confirm.invitation.id)}`,
     invalidates: [[...TEAM_KEY]],
-    onSuccess: onClose,
+    onSuccess: () => {
+      toast.show(confirm.kind === 'remove' ? 'Pessoa removida da equipa.' : 'Convite cancelado.', 'success')
+      onClose()
+    },
   })
   const who = confirm.kind === 'remove' ? (confirm.member.name ?? confirm.member.email ?? 'esta pessoa') : confirm.invitation.email
   return (

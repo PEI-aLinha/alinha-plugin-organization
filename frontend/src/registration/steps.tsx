@@ -1,5 +1,6 @@
 import type { ComponentProps, ReactNode } from 'react'
 import { Button, Field, Section, Select, TextArea, TextInput, twoColumns } from '@alinha/ui'
+import { InfoTip } from '../InfoTip'
 import type { FieldKey, OrganizationErrors, OrganizationForm, StepId } from './organizationForm'
 import { SECTORS, sectorById } from './sectors'
 
@@ -17,29 +18,34 @@ interface TextFieldProps extends InputExtras {
   step: StepProps
   name: FieldKey
   label: ReactNode
-  hint?: string
+  /** The explanation, in an (i) beside the label instead of a hint under the field (organization#41). */
+  tip?: string
+  tipLabel?: string
 }
 
 /** A text field bound to one form key. */
-function TextField({ step: { form, errors, onChange }, name, label, hint, ...extra }: TextFieldProps) {
-  return (
-    <Field label={label} hint={hint} error={errors[name]}>
+function TextField({ step: { form, errors, onChange }, name, label, tip, tipLabel, ...extra }: TextFieldProps) {
+  const field = (
+    <Field label={label} error={errors[name]}>
       {(p) => (
-        <TextInput id={p.id} aria-describedby={p.describedBy} aria-required={p.required} invalid={p.invalid}
+        <TextInput id={p.id} aria-describedby={[p.describedBy, tip ? `tip-${name}` : undefined].filter(Boolean).join(' ') || undefined} aria-required={p.required} invalid={p.invalid}
           name={name} value={form[name]} onChange={(e) => onChange({ [name]: e.target.value })} {...extra} />
       )}
     </Field>
   )
+  if (!tip) return field
+  // The tip also reaches the input itself, so a screen reader reads the format rules (9 digits, no cents) on focus.
+  return <div className="relative">{field}<span id={`tip-${name}`} className="sr-only">{tip}</span><InfoTip label={tipLabel ?? 'Mais informação'}>{tip}</InfoTip></div>
 }
 
 function CompanyStep(props: StepProps) {
   return (
     <Section title="Identificação da empresa" description="Encontra estes dados na certidão permanente.">
-      <TextField step={props} name="name" label="Denominação" hint="O nome oficial da empresa." autoComplete="organization" placeholder="Ex.: Componentes Águeda, Lda." />
+      <TextField step={props} name="name" label="Denominação" tip="O nome oficial da empresa." tipLabel="Sobre a denominação" autoComplete="organization" placeholder="Ex.: Componentes Águeda, Lda." />
       <div className={twoColumns}>
         {/* 9 digits plus two separators the server ignores ("509 180 027"); the CAE is 5 digits (organization#41). */}
-        <TextField step={props} name="nif" label="NIF" hint="9 dígitos." inputMode="numeric" maxLength={11} placeholder="Ex.: 509 180 027" />
-        <TextField step={props} name="cae" label="Código CAE principal" hint="5 dígitos." inputMode="numeric" maxLength={5} placeholder="Ex.: 29320" />
+        <TextField step={props} name="nif" label="NIF" tip="São 9 dígitos. Pode escrevê-los com espaços." tipLabel="Sobre o NIF" inputMode="numeric" maxLength={11} placeholder="Ex.: 509 180 027" />
+        <TextField step={props} name="cae" label="Código CAE principal" tip="São 5 dígitos e descrevem a atividade principal da empresa. Está na certidão permanente." tipLabel="Sobre o código CAE" inputMode="numeric" maxLength={5} placeholder="Ex.: 29320" />
       </div>
     </Section>
   )
@@ -85,7 +91,7 @@ function SizeStep(props: StepProps) {
     <Section title="Dimensão" description="Use os valores do último ano fechado. A dimensão conta para saber que obrigações se aplicam.">
       <div className={twoColumns}>
         <TextField step={props} name="employees" label="Número de trabalhadores" inputMode="numeric" placeholder="Ex.: 120" />
-        <TextField step={props} name="turnover" label="Volume de negócios anual (€)" hint="Em euros, sem cêntimos." inputMode="numeric" placeholder="Ex.: 18 500 000" />
+        <TextField step={props} name="turnover" label="Volume de negócios anual (€)" tip="Em euros, sem cêntimos." tipLabel="Sobre o volume de negócios" inputMode="numeric" placeholder="Ex.: 18 500 000" />
       </div>
     </Section>
   )
@@ -107,8 +113,9 @@ function ContactsStep(props: StepProps) {
           <TextField step={props} name="phone" label="Telefone" type="tel" autoComplete="tel" />
           <TextField step={props} name="email" label="Email geral" type="email" placeholder="geral@empresa.pt" />
         </div>
-        <TextField step={props} name="domain" label="Domínio da organização (site e email)"
-          hint="Opcional. Serve para verificarmos de fora a segurança do site e do email. Exemplo: empresa.pt"
+        <TextField step={props} name="domain"
+          label="Domínio da organização (site e email)" tipLabel="Sobre o domínio"
+          tip="Opcional. Serve para verificarmos de fora a segurança do site e do email. Exemplo: empresa.pt"
           inputMode="url" autoComplete="url" placeholder="empresa.pt" />
       </Section>
       <Section title="Ponto de contacto permanente" description="A pessoa que o CNCS pode contactar a qualquer hora em caso de incidente.">
