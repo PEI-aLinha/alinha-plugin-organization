@@ -33,6 +33,11 @@ Run the tests (from the main repo root):
 pnpm --filter @alinha/plugin-organization typecheck
 ```
 
+## Invitation e-mail
+
+A new analyst invitation is e-mailed by the `notifications` plugin through `InvitationMailer` (in `api/`); this
+plugin does not depend on it and sends nothing when it is absent.
+
 ## Rules
 
 - Code, comments and commits in English; user-visible UI text in Portuguese.
