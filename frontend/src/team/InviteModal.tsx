@@ -4,8 +4,8 @@ import { Button, Field, Modal, Note, TextInput, useToast } from '@alinha/ui'
 import { invitationLink, TEAM_KEY, type IssuedInvitation } from './types'
 
 /**
- * Invites an analyst, or sends an invitation again ([initialEmail]). Until the invitation email exists
- * (notifications#3) the link is shown here to copy and send.
+ * Invites an analyst, or sends an invitation again ([initialEmail]). The invitation is e-mailed; the link is shown
+ * here too, in case the e-mail does not arrive.
  */
 export function InviteModal({ initialEmail = '', onClose }: { initialEmail?: string; onClose: () => void }) {
   const formId = useId()
@@ -16,7 +16,7 @@ export function InviteModal({ initialEmail = '', onClose }: { initialEmail?: str
   const invite = useApiMutation<{ email: string }, IssuedInvitation>({
     path: '/organization/invitations',
     invalidates: [[...TEAM_KEY]],
-    onSuccess: (issued) => toast.show(`Convite criado para ${issued.email}.`, 'success'),
+    onSuccess: (issued) => toast.show(`Convite enviado para ${issued.email}.`, 'success'),
   })
 
   const submit = (e: FormEvent) => {
@@ -40,8 +40,8 @@ export function InviteModal({ initialEmail = '', onClose }: { initialEmail?: str
       }
     }
     return (
-      <Modal open onOpenChange={(open) => !open && onClose()} title="Convite criado"
-        description={`Envie este link a ${issued.email}. Só funciona uma vez, até ${formatDate(issued.expiresAt)}.`}
+      <Modal open onOpenChange={(open) => !open && onClose()} title="Convite enviado"
+        description={`Enviámos o convite por email para ${issued.email}. Se não chegar, copie este link e envie-lho. Só funciona uma vez, até ${formatDate(issued.expiresAt)}.`}
         footer={<Button onClick={onClose}>Concluir</Button>}>
         <div className="flex flex-col gap-3">
           <Field label="Link do convite">

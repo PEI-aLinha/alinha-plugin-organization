@@ -81,8 +81,9 @@ describe('TeamPage', () => {
     fireEvent.change(screen.getByLabelText('Email'), { target: { value: 'ana@compagueda.pt' } })
     fireEvent.click(screen.getByRole('button', { name: 'Criar convite' }))
 
-    expect(await screen.findByText('Convite criado')).toBeInTheDocument()
-    expect(await screen.findByText('Convite criado para ana@compagueda.pt.')).toBeInTheDocument()
+    expect(await screen.findByText('Convite enviado')).toBeInTheDocument()
+    expect(await screen.findByText('Convite enviado para ana@compagueda.pt.')).toBeInTheDocument()
+    expect(screen.getByText(/Enviámos o convite por email para ana@compagueda.pt/)).toBeInTheDocument()
     expect(screen.getByLabelText('Link do convite')).toHaveValue(invitationLink('segredo-123'))
     expect(invitationLink('segredo-123', 'https://alinha.pt')).toBe('https://alinha.pt/onboarding/invitation#segredo-123')
     const post = calls.find((c) => c.init?.method === 'POST')!

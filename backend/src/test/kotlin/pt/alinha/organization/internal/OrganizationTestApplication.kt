@@ -44,6 +44,8 @@ import pt.alinha.core.tenant.ConsultantContact
 import pt.alinha.core.tenant.ConsultantContacts
 import pt.alinha.core.tenant.TenantContext
 import pt.alinha.organization.OrganizationPlugin
+import pt.alinha.organization.api.AnalystInvitation
+import pt.alinha.organization.api.InvitationMailer
 import pt.alinha.organization.events.ConsultantAssigned
 import pt.alinha.organization.internal.persistence.OrganizationProfileRepository
 import pt.alinha.organization.internal.web.ConsultantsController
@@ -104,6 +106,17 @@ class FakeUserDirectory : UserDirectory {
     fun reset() {
         names.clear()
         failWith = null
+    }
+}
+
+/** Records the invitations it is asked to send; [failWith] makes it throw, like a mail queue that is down. */
+class FakeInvitationMailer : InvitationMailer {
+    val sent: MutableList<AnalystInvitation> = Collections.synchronizedList(mutableListOf())
+    @Volatile var failWith: RuntimeException? = null
+
+    override fun send(invitation: AnalystInvitation) {
+        failWith?.let { throw it }
+        sent += invitation
     }
 }
 
@@ -224,6 +237,9 @@ class OrganizationTestApplication {
 
     @Bean
     fun userDirectory() = FakeUserDirectory()
+
+    @Bean
+    fun invitationMailer() = FakeInvitationMailer()
 
     @Bean
     fun consultantAssignment(tenants: TenantContext) = FakeConsultantAssignment(tenants)
