@@ -14,7 +14,10 @@ import org.springframework.test.web.servlet.put
 import org.springframework.transaction.support.TransactionTemplate
 import org.springframework.web.context.request.RequestContextHolder
 import pt.alinha.core.access.Permissions
+import pt.alinha.core.aigateway.AssistantBriefingProvider
 import pt.alinha.core.aigateway.AssistantCaller
+import pt.alinha.core.aigateway.BriefingSection
+import pt.alinha.core.aigateway.BriefingStatus
 import pt.alinha.core.aigateway.AssistantFact
 import pt.alinha.core.aigateway.AssistantTool
 import pt.alinha.core.aigateway.internal.AssistantToolRegistry
@@ -45,6 +48,7 @@ class OrganizationAssistantToolsTest {
     @Autowired private lateinit var identity: FakeIdentityDirectory
     @Autowired private lateinit var tenants: TenantContext
     @Autowired private lateinit var tools: List<AssistantTool>
+    @Autowired private lateinit var briefingProviders: List<AssistantBriefingProvider>
     @Autowired private lateinit var taskApi: TaskApi
     @Autowired private lateinit var tx: TransactionTemplate
 
@@ -238,5 +242,81 @@ class OrganizationAssistantToolsTest {
         assertThat(call("list_my_tasks", tenant, subject = null, granted = arrayOf("task:read"))).isNull()
         assertThat(call("list_my_tasks", tenant, subject = ana, requestTenant = other, granted = arrayOf("task:read"))).isNull()
         assertThat(call("list_my_tasks", other, subject = ana, granted = arrayOf("task:read"))).isNull()
+    }
+
+    // -- the consultant's briefing (ADR 0024) -------------------------------------------------------------------
+
+    private fun briefing(
+        tenant: TenantId,
+        requestTenant: TenantId = tenant,
+        vararg granted: String = arrayOf("organization:read"),
+    ): BriefingSection? {
+        RequestContextHolder.resetRequestAttributes()
+        val caller = AssistantCaller(tenant, object : Permissions {
+            override fun has(resource: String, action: String) = "$resource:$action" in granted
+        })
+        return tenants.runAs(requestTenant) { tx.execute { briefingProviders.single { it.id == "organization" }.briefingFor(caller) } }
+    }
+
+    private fun BriefingSection.text() = items.joinToString("\n") { "${it.label}: ${it.value}" }
+
+    @Test
+    fun `the briefing gives the sector, size, NIS2 classification and what applies, with the scope page as the route`() {
+        val tenant = registered("Componentes Águeda, Lda.")
+
+        val section = briefing(tenant)!!
+
+        assertThat(section.status).isEqualTo(BriefingStatus.OK)
+        assertThat(section.items.associate { it.label to it.value }).containsEntry("Dimensão", "Média empresa")
+            .containsEntry("Classificação NIS2", "Importante (indicativa)")
+        assertThat(section.text()).contains("Setor:", "Enquadramentos aplicáveis:", "NIS2 / QNRCS")
+        assertThat(section.items.single { it.label == "Classificação NIS2" }.route).isEqualTo("organization/scope")
+    }
+
+    @Test
+    fun `the briefing gives the official classification of the CNCS over the indicative one`() {
+        val tenant = registered("Componentes Águeda, Lda.")
+        mvc.put("/api/organization/scope/qualification") {
+            header("Authorization", "Bearer responsible.${UUID.randomUUID()}.${tenant.value}")
+            contentType = MediaType.APPLICATION_JSON
+            content = """{"classification": "essential", "actDate": "2026-01-15", "actReference": "CNCS/QA/2026/0042"}"""
+        }.andExpect { status { isOk() } }
+
+        val section = briefing(tenant)!!
+
+        assertThat(section.text()).contains("Classificação NIS2: Essencial (oficial, do CNCS)").doesNotContain("CNCS/QA/2026/0042")
+        assertThat(section.nextActions.map { it.label }).doesNotContain("Registar a classificação oficial do CNCS")
+    }
+
+    @Test
+    fun `the briefing without the scope answers asks to conclude them`() {
+        val tenant = registered("Sem Respostas, Lda.", answered = false)
+
+        val section = briefing(tenant)!!
+
+        assertThat(section.status).isEqualTo(BriefingStatus.ATTENTION)
+        assertThat(section.text()).contains("as perguntas de âmbito ainda não foram respondidas")
+        assertThat(section.nextActions.single().label).isEqualTo("Concluir o âmbito regulatório")
+        assertThat(section.nextActions.single().route).isEqualTo("organization/scope")
+    }
+
+    @Test
+    fun `the briefing never shows people, contacts, the NIF or the name`() {
+        val tenant = registered("Componentes Águeda, Lda.")
+
+        val section = briefing(tenant)!!
+
+        val everything = section.text() + section.nextActions.joinToString { it.label + it.reason }
+        assertThat(everything).doesNotContain("Rui Santos", "912345678", "234600120", "geral@compagueda.pt", "NIF", "Componentes Águeda")
+    }
+
+    @Test
+    fun `the briefing is null without permission, for another organization and before registration`() {
+        val mine = registered("A Minha Empresa, Lda.")
+        val other = registered("Outra Empresa, S.A.")
+
+        assertThat(briefing(mine, granted = arrayOf("task:read"))).isNull()
+        assertThat(briefing(mine, requestTenant = other)).isNull()
+        assertThat(briefing(TenantId(UUID.randomUUID()))).isNull()
     }
 }
