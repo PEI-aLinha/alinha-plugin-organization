@@ -138,6 +138,14 @@ class TaskService(
     @Transactional(readOnly = true)
     fun mine(subject: String): List<TaskView> = tasks.findByAssignee(subject).map { it.toView() }.sortedWith(LIST_ORDER)
 
+    /** One task of the current organization by id, whoever it is assigned to (for who manages the team's tasks). */
+    @Transactional(readOnly = true)
+    fun find(id: UUID): TaskView? = tasks.findById(id).orElse(null)?.toView()
+
+    /** One task by id, only when it is assigned to [subject]: someone else's is not found. */
+    @Transactional(readOnly = true)
+    fun findOwn(id: UUID, subject: String): TaskView? = tasks.findByIdAndAssignee(id, subject)?.toView()
+
     /** Every task of the organization, for the Designated Officer's team page (organization#39), in the same order. */
     @Transactional(readOnly = true)
     fun all(): List<TaskView> = tasks.findAll().map { it.toView() }.sortedWith(LIST_ORDER)

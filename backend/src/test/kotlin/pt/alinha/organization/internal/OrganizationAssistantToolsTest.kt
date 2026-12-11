@@ -120,10 +120,11 @@ class OrganizationAssistantToolsTest {
         val registry = AssistantToolRegistry(tools)
         fun offered(vararg granted: String) = registry.offered(caller(tenant, "sub", *granted)).map { it.spec.name }
 
-        assertThat(offered("organization:read", "task:read")).containsExactly("get_regulatory_scope", "list_my_tasks")
+        assertThat(offered("organization:read", "task:read")).containsExactly("get_regulatory_scope", "get_task", "list_my_tasks")
         assertThat(offered("organization:read")).containsExactly("get_regulatory_scope")
-        assertThat(offered("task:read")).containsExactly("list_my_tasks")
-        assertThat(offered("member:read", "task:manage")).isEmpty()
+        assertThat(offered("task:read")).containsExactly("get_task", "list_my_tasks")
+        assertThat(offered("member:read", "task:manage")).containsExactly("list_team_tasks")
+        assertThat(offered("member:read")).isEmpty()
     }
 
     @Test
