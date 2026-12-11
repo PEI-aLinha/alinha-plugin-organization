@@ -58,7 +58,7 @@ export function AssignedTasks() {
   else if (tasks.data.length === 0) {
     body = (
       <EmptyState icon={<ClipboardList className="size-5" aria-hidden />} title="Ainda não atribuiu tarefas" headingLevel={3}>
-        Pode atribuir perguntas da avaliação a um analista a partir da própria pergunta. As tarefas aparecem aqui.
+        Atribua perguntas da avaliação a um analista com «Atribuir perguntas» ou a partir da própria pergunta. As tarefas aparecem aqui.
       </EmptyState>
     )
   } else {
