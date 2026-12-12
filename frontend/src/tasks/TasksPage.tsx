@@ -1,7 +1,7 @@
 import { useId } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { ArrowRight, CheckCircle2 } from 'lucide-react'
-import type { ApiResponse } from '@alinha/api-client'
+import type { components } from '@alinha/api-client'
 import { errorMessage, formatDate, useApiMutation, useApiQuery, useHost } from '@alinha/plugin-sdk'
 import { Badge, Button, Card, Segmented, EmptyState, ErrorState, PageHeader, Pager, SkeletonRows, buttonClass, usePaged, useToast } from '@alinha/ui'
 import { ConsultantCard } from '../consultant/ConsultantCard'
@@ -10,7 +10,7 @@ import { useCalendarItems } from './useCalendarItems'
 import { MyDayCard } from './MyDayCard'
 import { summarizeDay, todayInLisbon } from './myDay'
 
-type Task = ApiResponse<'/api/organization/tasks/mine'>[number]
+type Task = components['schemas']['Task']
 
 const TITLE = 'As minhas tarefas'
 

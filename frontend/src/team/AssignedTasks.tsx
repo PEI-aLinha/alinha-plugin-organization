@@ -1,12 +1,12 @@
 import { useState } from 'react'
 import { ClipboardList } from 'lucide-react'
-import type { ApiResponse } from '@alinha/api-client'
+import type { components } from '@alinha/api-client'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { errorMessage, formatDate, useApiMutation, useApiQuery, useHost, useUserNames } from '@alinha/plugin-sdk'
 import { Badge, Button, DataTable, EmptyState, ErrorState, Field, Modal, SkeletonRows, TextInput, useToast, type ColumnDef } from '@alinha/ui'
 import { isOverdue } from '../tasks/TasksPage'
 
-type Task = ApiResponse<'/api/organization/tasks/mine'>[number]
+type Task = components['schemas']['Task']
 
 export const TASKS_KEY = ['organization', 'tasks'] as const
 

@@ -1,12 +1,12 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
-import type { ApiResponse } from '@alinha/api-client'
+import type { components } from '@alinha/api-client'
 import { ApiError, type PluginHost } from '@alinha/plugin-sdk'
 import { renderWithHost } from '../test/renderWithHost'
 import { TasksPage, actionLabel, isOverdue } from './TasksPage'
 import { todayInLisbon } from './myDay'
 
-type Task = ApiResponse<'/api/organization/tasks/mine'>[number]
+type Task = components['schemas']['Task']
 
 const task = (overrides: Partial<Task>): Task => ({
   id: crypto.randomUUID(),
