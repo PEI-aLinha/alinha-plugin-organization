@@ -257,4 +257,29 @@ class TeamTaskIntegrationTest {
         assertThat(events.of<TaskCompleted>()).singleElement().extracting("reference").isEqualTo("q1")
         assertThat(asTenant { tasks.tasks(QUESTION) }.single { it.reference == "q2" }.status).isEqualTo(TaskStatus.OPEN)
     }
+
+    @Test
+    fun `the organization's tasks page through with a stable order, and stay a plain array without parameters`() {
+        (1..5).forEach { assign("q$it", if (it % 2 == 0) ana else bruno, LocalDate.of(2026, 12, it)) }
+        assign("elsewhere", ana, tenantId = TenantId(UUID.randomUUID()))
+
+        mvc.get(TASKS) { header("Authorization", asOfficer()) }.andExpect { jsonPath("$.length()") { value(5) } }
+        mvc.get("$TASKS?page=1&pageSize=2") { header("Authorization", asOfficer()) }.andExpect {
+            status { isOk() }
+            jsonPath("$.total") { value(5) }
+            jsonPath("$.items.length()") { value(2) }
+            jsonPath("$.items[0].reference") { value("q3") }
+            jsonPath("$.items[1].reference") { value("q4") }
+        }
+        mvc.get("$TASKS?page=9&pageSize=2") { header("Authorization", asOfficer()) }.andExpect {
+            jsonPath("$.items.length()") { value(0) }
+            jsonPath("$.total") { value(5) }
+        }
+        mvc.get("$TASKS?pageSize=101") { header("Authorization", asOfficer()) }.andExpect { status { isBadRequest() } }
+    }
+
+    @Test
+    fun `an analyst is still refused the organization's tasks when paging`() {
+        mvc.get("$TASKS?page=0&pageSize=5") { header("Authorization", token("analyst", ana)) }.andExpect { status { isForbidden() } }
+    }
 }
