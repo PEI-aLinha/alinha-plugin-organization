@@ -57,6 +57,22 @@ describe('TeamPage', () => {
     expect(within(pending).getByText(/Válido até/)).toBeInTheDocument()
   })
 
+  it('leads to the assessment to hand questions to the analysts', async () => {
+    renderWithHost(<TeamPage />, { url: '/org/comp-agueda/team', toasts: true, host: { api: fakeApi([OFFICER, ANALYST], []).api } })
+
+    expect(await screen.findByRole('link', { name: 'Atribuir perguntas' })).toHaveAttribute('href', '/org/comp-agueda/assessment?delegate=1')
+  })
+
+  it.each<[string, Member[], PluginHost['can']]>([
+    ['there is no analyst yet', [OFFICER], () => true],
+    ['the person cannot delegate', [OFFICER, ANALYST], (_resource, action) => action !== 'delegate'],
+  ])('offers no way to hand out questions when %s', async (_case, members, can) => {
+    renderPage(fakeApi(members, []).api, can)
+
+    await screen.findByRole('table', { name: /Membros da organização/ })
+    expect(screen.queryByRole('link', { name: 'Atribuir perguntas' })).not.toBeInTheDocument()
+  })
+
   it('never offers to remove the Designated Officer', async () => {
     renderPage(fakeApi([OFFICER, ANALYST], []).api)
 

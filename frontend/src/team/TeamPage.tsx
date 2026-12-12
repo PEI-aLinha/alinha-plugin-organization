@@ -1,7 +1,8 @@
 import { useState } from 'react'
-import { UserPlus, Users } from 'lucide-react'
+import { Link } from 'react-router'
+import { ClipboardList, UserPlus, Users } from 'lucide-react'
 import { errorMessage, formatDate, useApiMutation, useApiQuery, useHost } from '@alinha/plugin-sdk'
-import { Avatar, Badge, Button, Card, DataTable, EmptyState, ErrorState, initialsOf, Modal, PageHeader, SkeletonRows, useToast, type ColumnDef } from '@alinha/ui'
+import { Avatar, Badge, Button, buttonClass, Card, DataTable, EmptyState, ErrorState, initialsOf, Modal, PageHeader, SkeletonRows, useToast, type ColumnDef } from '@alinha/ui'
 import { AssignedTasks } from './AssignedTasks'
 import { InviteModal } from './InviteModal'
 import { ROLE_LABEL, TEAM_KEY, type Invitation, type Member } from './types'
@@ -17,10 +18,22 @@ export function TeamPage() {
   const [inviting, setInviting] = useState<{ email?: string } | null>(null)
   const [confirm, setConfirm] = useState<Confirm | null>(null)
 
+  // Questions are handed out on the assessment's own pages (assessment#4); this only leads there. A link, so the two
+  // plugins stay apart: without the assessment plugin nobody holds `assessment:delegate`.
+  const canAssign = can('assessment', 'delegate') && (members.data ?? []).some((m) => m.role === 'analyst')
   const header = (
     <PageHeader title="Equipa" subtitle="Quem trabalha consigo no aLinha."
-      actions={manage && (
-        <Button icon={<UserPlus className="size-4" aria-hidden />} onClick={() => setInviting({})}>Convidar analista</Button>
+      actions={(manage || canAssign) && (
+        <>
+          {canAssign && (
+            <Link to="../assessment?delegate=1" relative="path" className={buttonClass({ variant: 'secondary' })}>
+              <ClipboardList className="size-4" aria-hidden />Atribuir perguntas
+            </Link>
+          )}
+          {manage && (
+            <Button icon={<UserPlus className="size-4" aria-hidden />} onClick={() => setInviting({})}>Convidar analista</Button>
+          )}
+        </>
       )} />
   )
 

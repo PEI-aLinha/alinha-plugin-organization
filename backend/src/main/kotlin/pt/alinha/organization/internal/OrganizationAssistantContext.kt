@@ -69,7 +69,7 @@ class OrganizationAssistantContext(
             .takeIf { it.isNotEmpty() }
             ?.joinToString(", ")
 
-    private companion object {
+    internal companion object {
         /** The permission of `GET /api/organization/profile`. */
         const val READ_RESOURCE = "organization"
         const val READ_ACTION = "read"
