@@ -22,6 +22,7 @@ import org.springframework.test.web.servlet.post
 import org.springframework.transaction.support.TransactionTemplate
 import pt.alinha.core.tenant.TenantContext
 import pt.alinha.organization.api.TaskApi
+import pt.alinha.organization.api.TaskReminder
 import pt.alinha.organization.api.TaskAssignment
 import pt.alinha.organization.api.TaskStatus
 import pt.alinha.organization.events.TaskAssigned
@@ -189,6 +190,22 @@ class TeamTaskIntegrationTest {
         }
         assertThat(events.of<TaskCancelled>()).isEmpty()
         assertThat(audit(TASK_CANCELLED)).isEmpty()
+    }
+
+    @Test
+    fun `another plugin reminds through TaskApi, once a day, and never for a done or missing task`() {
+        assign("q1", ana, LocalDate.of(2026, 12, 10))
+
+        assertThat(asTenant { tasks.remind(QUESTION, "q1") }).isEqualTo(TaskReminder.SENT)
+        assertThat(asTenant { tasks.remind(QUESTION, "q1") }).isEqualTo(TaskReminder.TOO_SOON)
+        assertThat(events.of<TaskReminderRequested>()).hasSize(1)
+        assertThat(audit(TASK_REMINDED)).hasSize(1)
+
+        assign("q2", ana)
+        asTenant { tasks.complete(QUESTION, "q2") }
+        assertThat(asTenant { tasks.remind(QUESTION, "q2") }).isEqualTo(TaskReminder.NO_OPEN_TASK)
+        assertThat(asTenant { tasks.remind(QUESTION, "missing") }).isEqualTo(TaskReminder.NO_OPEN_TASK)
+        assertThat(events.of<TaskReminderRequested>()).hasSize(1)
     }
 
     @Test

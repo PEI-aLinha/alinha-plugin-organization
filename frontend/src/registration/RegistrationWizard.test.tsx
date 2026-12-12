@@ -55,6 +55,29 @@ describe('RegistrationWizard', () => {
     expect(screen.getByLabelText('Código CAE principal')).toHaveAttribute('placeholder', 'Ex.: 29320')
   })
 
+  it('says what kind of holder a valid NIF is, and nothing for an invalid one', () => {
+    renderWithHost(<RegistrationWizard />)
+
+    type('NIF', '509180028')
+    expect(screen.queryByText('NIF de empresa (pessoa coletiva).')).not.toBeInTheDocument()
+    type('NIF', '509 180 027')
+    expect(screen.getByText('NIF de empresa (pessoa coletiva).')).toBeInTheDocument()
+  })
+
+  it('suggests the sector from the CAE and fills it only after the person accepts', async () => {
+    renderWithHost(<RegistrationWizard />)
+    fillCompany()
+    click('Continuar')
+
+    expect(await screen.findByText(/Pelo código CAE 29320, o setor pode ser/)).toBeInTheDocument()
+    expect(screen.getByLabelText('Setor')).toHaveTextContent('Escolher o setor…')
+    click('Usar esta sugestão')
+
+    expect(screen.getByLabelText('Setor')).toHaveTextContent(SECTOR_LABEL)
+    expect(screen.getByLabelText('Subsetor')).toHaveTextContent(SUBSECTOR_LABEL)
+    expect(screen.queryByText(/Pelo código CAE/)).not.toBeInTheDocument()
+  })
+
   it('explains NIF and CAE in an (i) instead of a hint under the field (organization#41)', () => {
     renderWithHost(<RegistrationWizard />)
 

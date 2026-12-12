@@ -1,8 +1,9 @@
 import { useId, type ReactNode } from 'react'
 import { BadgeCheck, Check, CircleHelp, Info, Minus } from 'lucide-react'
 import type { components } from '@alinha/api-client'
-import { formatDate } from '@alinha/plugin-sdk'
-import { Badge, Button, Card, Eyebrow, Note, cn } from '@alinha/ui'
+import { Link } from 'react-router'
+import { formatDate, useHost } from '@alinha/plugin-sdk'
+import { Badge, Button, Card, Eyebrow, Note, buttonClass, cn } from '@alinha/ui'
 import { APPLIES_LABEL, FRAMEWORKS, IMPLICATIONS, MYCIBER_REMINDER, NIS2_LABEL, NIS2_MEANING, NOT_COVERED_REMINDER } from './labels'
 import type { Applies, Scope } from './scopeForm'
 
@@ -99,6 +100,7 @@ export function ScopeResult({ scope, canEdit, onEditAnswers, onRegisterQualifica
   onRegisterQualification: () => void
 }) {
   const nis2TitleId = useId()
+  const { can } = useHost()
   const { nis2, result, qualification } = scope
   if (!nis2) return null
   const official = nis2.official && qualification
@@ -141,6 +143,17 @@ export function ScopeResult({ scope, canEdit, onEditAnswers, onRegisterQualifica
         {official && nis2.suggested === nis2.classification && 'A qualificação do CNCS confirma a sugestão do aLinha.'}
         {official && !nis2.suggested && 'Esta é a classificação atribuída pelo CNCS.'}
       </Note>
+
+      {nis2.classification === 'not-covered' && !official && can('assessment', 'start') && (
+        <Section title="Mesmo sem obrigação, proteja a empresa"
+          action={<Link to="../../assessment" relative="path" className={buttonClass({ variant: 'primary' })}>Ver as boas práticas essenciais</Link>}>
+          <p className="text-[0.9375rem] text-ink-soft">
+            A empresa não é obrigada a cumprir o regime NIS2, mas recomendamos 21 boas práticas simples de cibersegurança,
+            como cópias de segurança, atualizações e proteção do email. Responde às perguntas e fica com uma pontuação e um
+            plano de ação.
+          </p>
+        </Section>
+      )}
 
       <Section title="O que isto significa">
         <Bullets items={NIS2_MEANING[nis2.classification]} />

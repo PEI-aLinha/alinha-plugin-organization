@@ -41,7 +41,17 @@ interface TaskApi {
 
     /** The tenant's tasks for [type] (e.g. to show who has each question). */
     fun tasks(type: String): List<TaskView>
+
+    /**
+     * Asks the assignee of the work's task about it: audited, and `TaskReminderRequested` is published for the
+     * reminder notices. At most one a day per task; the caller checks its own permission. Never throws for a work
+     * without an open task or reminded today: see [TaskReminder].
+     */
+    fun remind(type: String, reference: String): TaskReminder
 }
+
+/** What [TaskApi.remind] did. */
+enum class TaskReminder { SENT, TOO_SOON, NO_OPEN_TASK }
 
 data class TaskAssignment(
     /** Kind of work, kebab-case, prefixed with the owning plugin (e.g. `assessment-question`). */

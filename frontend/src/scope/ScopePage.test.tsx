@@ -146,6 +146,25 @@ describe('ScopePage', () => {
     )).toBeInTheDocument()
   })
 
+  it('offers the essential practices to a company that is not covered, and only to it', async () => {
+    renderPage(returning(SCOPE_NOT_COVERED))
+
+    const offer = await screen.findByRole('link', { name: 'Ver as boas práticas essenciais' })
+    expect(offer).toHaveAttribute('href', expect.stringMatching(/\/assessment$/))
+    expect(screen.getByText(/A empresa não é obrigada a cumprir o regime NIS2, mas recomendamos/)).toBeInTheDocument()
+  })
+
+  it('does not offer them to a company the law covers, or to someone who cannot start an assessment', async () => {
+    const covered = renderPage(returning(SCOPE_ANSWERED))
+    await screen.findByRole('region', { name: 'Entidade importante' })
+    expect(screen.queryByRole('link', { name: 'Ver as boas práticas essenciais' })).not.toBeInTheDocument()
+    covered.unmount()
+
+    renderPage(returning(SCOPE_NOT_COVERED), false)
+    await screen.findByRole('region', { name: 'Não abrangida' })
+    expect(screen.queryByRole('link', { name: 'Ver as boas práticas essenciais' })).not.toBeInTheDocument()
+  })
+
   it('shows "O que implica" on the laws that apply and none on the one that does not', async () => {
     renderPage(returning(SCOPE_NOT_COVERED))
 
