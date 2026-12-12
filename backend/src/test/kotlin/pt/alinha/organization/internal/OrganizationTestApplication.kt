@@ -227,6 +227,7 @@ class ConsultantAssignedCollector {
     OrganizationPlugin::class, OrganizationService::class, OrganizationController::class, OrganizationProblems::class,
     ApplicabilityRules::class, ScopeService::class, ScopeController::class, OrganizationAssistantContext::class,
     TaskService::class, TaskController::class, GetRegulatoryScopeTool::class, ListMyTasksTool::class,
+    GetTaskTool::class, ListTeamTasksTool::class, TaskAssistantActions::class,
     AsyncListenersConfig::class, ConsultantAssignmentListener::class,
     TenantMembershipService::class, MembersService::class, MembersController::class,
     ConsultantsService::class, ConsultantsController::class,
@@ -277,6 +278,8 @@ class OrganizationTestApplication {
     }
 }
 
+private const val MAX_POOL_SIZE = 5
+
 object OrganizationDatabase {
     val postgres: PostgreSQLContainer = PostgreSQLContainer("postgres:17").apply { start() }
 
@@ -284,6 +287,9 @@ object OrganizationDatabase {
         registry.add("spring.datasource.url", postgres::getJdbcUrl)
         registry.add("spring.datasource.username", postgres::getUsername)
         registry.add("spring.datasource.password", postgres::getPassword)
+        // Each test class with its own @DynamicPropertySource gets a context of its own, and Hikari's default of 10
+        // connections each would use up PostgreSQL's max_connections of 100 as the classes grow.
+        registry.add("spring.datasource.hikari.maximum-pool-size") { MAX_POOL_SIZE }
         registry.add("spring.jpa.hibernate.ddl-auto") { "validate" }
         // As in the application: a session opened before the tenant is known would keep "no tenant".
         registry.add("spring.jpa.open-in-view") { "false" }

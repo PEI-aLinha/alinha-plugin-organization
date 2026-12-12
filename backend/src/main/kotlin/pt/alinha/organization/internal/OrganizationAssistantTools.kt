@@ -3,6 +3,7 @@ package pt.alinha.organization.internal
 import org.springframework.stereotype.Component
 import org.springframework.transaction.annotation.Transactional
 import pt.alinha.core.aigateway.AssistantCaller
+import pt.alinha.core.aigateway.AssistantEntity
 import pt.alinha.core.aigateway.AssistantFact
 import pt.alinha.core.aigateway.AssistantParamSpec
 import pt.alinha.core.aigateway.AssistantParamType
@@ -21,17 +22,22 @@ import pt.alinha.organization.internal.persistence.OrganizationProfileRepository
 import java.time.LocalDate
 import java.time.ZoneId
 
-private const val MAX_TASKS = 20
+internal const val MAX_TASKS = 20
 private const val MAX_EXPLANATION = 200
+private const val MAX_ENTITY_LABEL = 80
+/** The record a task of the caller's own list is for the assistant's actions (complete-task). */
+internal const val OWN_TASK_ENTITY = "task"
+/** The record a task of the organization's team list is (remind-task), whoever it is assigned to. */
+internal const val TEAM_TASK_ENTITY = "team-task"
 private val LISBON: ZoneId = ZoneId.of("Europe/Lisbon")
 
 private val ORGANIZATION_READ = AssistantPermissionSpec("organization", "read")
-private val TASK_READ = AssistantPermissionSpec("task", "read")
+internal val TASK_READ = AssistantPermissionSpec("task", "read")
 
 private fun AssistantCaller.can(permission: AssistantPermissionSpec) = can(permission.resource, permission.action)
 
 /** The caller's organization is the request's: a caller for another one gets nothing, never this one's data. */
-private fun isCurrentTenant(tenants: TenantContext, caller: AssistantCaller) =
+internal fun isCurrentTenant(tenants: TenantContext, caller: AssistantCaller) =
     runCatching { tenants.current() }.getOrNull() == caller.tenant
 
 private fun yesNo(value: Boolean) = if (value) "sim" else "não"
@@ -135,20 +141,27 @@ class ListMyTasksTool(private val tasks: TaskService, private val tenants: Tenan
         val found = tasks.mine(subject).filter { status == null || it.status == status }
         if (found.isEmpty()) return null
         val today = LocalDate.now(LISBON)
-        val limit = args["limit"] as Int? ?: MAX_TASKS
+        val shown = found.take(args["limit"] as Int? ?: MAX_TASKS)
         return AssistantToolResult(
-            listOf(AssistantFact("Tarefas encontradas", found.size.toString())) + found.take(limit).map { fact(it, today) },
+            listOf(AssistantFact("Tarefas encontradas", found.size.toString())) + shown.map { taskFact(it, today) },
+            // Records the actions may name (complete-task): only open ones, which are the ones to act on.
+            shown.filter { it.status == TaskStatus.OPEN }.map { taskEntity(OWN_TASK_ENTITY, it) },
         )
     }
-
-    private fun fact(task: TaskView, today: LocalDate): AssistantFact {
-        val state = if (task.status == TaskStatus.DONE) "feita" else "aberta"
-        val due = task.dueDate
-        val deadline = when {
-            due == null -> "sem prazo"
-            task.status == TaskStatus.OPEN && due.isBefore(today) -> "prazo: $due (em atraso)"
-            else -> "prazo: $due"
-        }
-        return AssistantFact(task.title, "tipo: ${task.typeLabel}; estado: $state; $deadline")
-    }
 }
+
+/** A task as the assistant states it: its title, kind, state and due date. Never who it is assigned to, nor its link. */
+internal fun taskFact(task: TaskView, today: LocalDate): AssistantFact {
+    val state = if (task.status == TaskStatus.DONE) "feita" else "aberta"
+    val due = task.dueDate
+    val deadline = when {
+        due == null -> "sem prazo"
+        task.status == TaskStatus.OPEN && due.isBefore(today) -> "prazo: $due (em atraso)"
+        else -> "prazo: $due"
+    }
+    return AssistantFact(task.title, "tipo: ${task.typeLabel}; estado: $state; $deadline")
+}
+
+internal fun taskEntity(type: String, task: TaskView) = AssistantEntity(type, task.id.toString(), task.title.take(MAX_ENTITY_LABEL))
+
+internal fun today(): LocalDate = LocalDate.now(LISBON)
