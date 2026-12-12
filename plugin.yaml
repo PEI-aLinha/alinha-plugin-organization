@@ -7,6 +7,7 @@ version: 0.1.0
 path: plugins/feature/organization
 publishes: [OrganizationRegistered, ConsultantAssigned, TaskAssigned, TaskCompleted, TaskCancelled, TaskReminderRequested]   # events it publishes
 consumes: [OrganizationRegistered]   # events it consumes (its own: consultant assignment, organization#5)
+# Implements the plugin-api `OrganizationProfileDescriber` (sector, subsector, size band; no free text or personal data), which risk-assets reads after OrganizationRegistered.
 permissions:      # RBAC resources; role mapping lives in OrganizationPlugin.kt
   - organization:register   # registrant: create the organization (ADR 0004)
   - organization:read       # responsible, consultant: the full profile and the scope

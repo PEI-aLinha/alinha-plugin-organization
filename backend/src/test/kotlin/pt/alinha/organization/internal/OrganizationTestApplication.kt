@@ -230,7 +230,7 @@ class ConsultantAssignedCollector {
     GetTaskTool::class, ListTeamTasksTool::class, TaskAssistantActions::class,
     AsyncListenersConfig::class, ConsultantAssignmentListener::class,
     TenantMembershipService::class, MembersService::class, MembersController::class,
-    ConsultantsService::class, ConsultantsController::class,
+    ConsultantsService::class, ConsultantsController::class, OrganizationProfileDescriberImpl::class,
 )
 class OrganizationTestApplication {
     @Bean
