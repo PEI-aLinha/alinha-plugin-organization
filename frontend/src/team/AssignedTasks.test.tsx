@@ -87,5 +87,6 @@ describe('AssignedTasks (organization#39)', () => {
     render([])
 
     expect(await screen.findByRole('heading', { name: 'Ainda não atribuiu tarefas' })).toBeInTheDocument()
+    expect(screen.getByText(/«Atribuir perguntas»/)).toBeInTheDocument()
   })
 })
