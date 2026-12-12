@@ -63,7 +63,7 @@ export function AssignedTasks() {
     )
   } else {
     body = (
-      <DataTable data={tasks.data} columns={columns} getRowId={(t) => t.id} caption="Tarefas atribuídas"
+      <DataTable data={tasks.data} columns={columns} getRowId={(t) => t.id} caption="Tarefas atribuídas" pageSize={20}
         renderCard={(t) => (
           <div className="flex flex-col gap-2">
             <span className="font-semibold">{t.title}</span>

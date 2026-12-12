@@ -3,7 +3,7 @@ import { Link } from 'react-router'
 import { ArrowRight, CheckCircle2 } from 'lucide-react'
 import type { ApiResponse } from '@alinha/api-client'
 import { errorMessage, formatDate, useApiMutation, useApiQuery, useHost } from '@alinha/plugin-sdk'
-import { Badge, Button, Card, EmptyState, ErrorState, PageHeader, SkeletonRows, buttonClass, useToast } from '@alinha/ui'
+import { Badge, Button, Card, EmptyState, ErrorState, PageHeader, Pager, SkeletonRows, buttonClass, usePaged, useToast } from '@alinha/ui'
 import { ConsultantCard } from '../consultant/ConsultantCard'
 
 type Task = ApiResponse<'/api/organization/tasks/mine'>[number]
@@ -20,6 +20,7 @@ export function isOverdue(task: Pick<Task, 'status' | 'dueDate'>, today = todayI
  * (`<plugin>-<what>`). A kind not listed here keeps "Abrir".
  */
 export function actionLabel(type: string): string {
+  if (type === 'organization-failed-check') return 'Corrigir'
   if (type.startsWith('assessment-')) return 'Responder'
   if (type.startsWith('code-repository-') || type.startsWith('external-surface-') || type.endsWith('-connect')) return 'Ligar'
   if (type.startsWith('risk-assets-') || type.endsWith('-register')) return 'Registar'
@@ -75,14 +76,18 @@ export function TasksPage() {
   )
 }
 
+const TASKS_PAGE_SIZE = 10
+
 function TaskList({ label, tasks }: { label: string; tasks: Task[] }) {
   const headingId = useId()
+  const paged = usePaged(tasks, TASKS_PAGE_SIZE)
   return (
     <section aria-labelledby={headingId} className="mt-6">
       <h2 id={headingId} className="section-title mb-3">{label}</h2>
       <ul className="space-y-3">
-        {tasks.map((task) => <TaskItem key={task.id} task={task} />)}
+        {paged.shown.map((task) => <TaskItem key={task.id} task={task} />)}
       </ul>
+      <Pager page={paged.page} pageSize={TASKS_PAGE_SIZE} total={paged.total} onPage={paged.setPage} className="mt-2 rounded-lg border" />
     </section>
   )
 }

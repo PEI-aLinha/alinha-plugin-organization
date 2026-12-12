@@ -6,7 +6,7 @@ version: 0.1.0
 # Where this repo lives as a submodule inside the main repo (PEI-aLinha/alinha)
 path: plugins/feature/organization
 publishes: [OrganizationRegistered, ConsultantAssigned, TaskAssigned, TaskCompleted, TaskCancelled, TaskReminderRequested]   # events it publishes
-consumes: [OrganizationRegistered]   # events it consumes (its own: consultant assignment, organization#5)
+consumes: [OrganizationRegistered, EvidenceCollected]   # events it consumes (its own: consultant assignment, organization#5; a failed provider check becomes a task for the Designated Officer, read through plugin-api `EvidenceDescriber`)
 # Implements the plugin-api `OrganizationProfileDescriber` (sector, subsector, size band; no free text or personal data), which risk-assets reads after OrganizationRegistered.
 permissions:      # RBAC resources; role mapping lives in OrganizationPlugin.kt
   - organization:register   # registrant: create the organization (ADR 0004)

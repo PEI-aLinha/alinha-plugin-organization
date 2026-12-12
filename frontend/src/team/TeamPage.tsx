@@ -52,7 +52,7 @@ export function TeamPage() {
       <section aria-labelledby="team-members" className="flex flex-col gap-3">
         <h2 id="team-members" className="section-title">Membros</h2>
         <DataTable data={members.data} columns={memberColumns(user?.id, manage, (member) => setConfirm({ kind: 'remove', member }))}
-          getRowId={(m) => m.id} caption="Membros da organização"
+          getRowId={(m) => m.id} caption="Membros da organização" pageSize={20}
           renderCard={(m) => <MemberCard member={m} me={m.id === user?.id} onRemove={manage && m.role === 'analyst' ? () => setConfirm({ kind: 'remove', member: m }) : undefined} />} />
         {analysts.length === 0 && invitations.data.length === 0 && (
           <EmptyState icon={<Users className="size-5" aria-hidden />} title="Ainda sem analistas" headingLevel={3}>

@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest'
 import type { ApiResponse } from '@alinha/api-client'
 import { ApiError, type PluginHost } from '@alinha/plugin-sdk'
 import { renderWithHost } from '../test/renderWithHost'
-import { TasksPage, isOverdue } from './TasksPage'
+import { TasksPage, actionLabel, isOverdue } from './TasksPage'
 
 type Task = ApiResponse<'/api/organization/tasks/mine'>[number]
 
@@ -108,6 +108,19 @@ describe('TasksPage', () => {
     expect(screen.queryByRole('region', { name: 'Concluídas' })).toBeNull()
   })
 
+  it('pages a long list of open tasks, ten at a time', async () => {
+    const api = vi.fn(async () => Array.from({ length: 23 }, (_, i) => task({ title: `Tarefa ${i + 1}` }))) as unknown as PluginHost['api']
+
+    renderPage(api)
+
+    const open = await screen.findByRole('region', { name: 'Por fazer' })
+    expect(within(open).getAllByRole('listitem')).toHaveLength(10)
+    expect(within(open).getByText('1–10 de 23')).toBeInTheDocument()
+    fireEvent.click(within(open).getByRole('button', { name: 'Página seguinte' }))
+    expect(within(open).getByText('11–20 de 23')).toBeInTheDocument()
+    expect(within(open).getByText('Tarefa 11')).toBeInTheDocument()
+  })
+
   it('shows the error with a retry', async () => {
     const api = vi.fn(async () => { throw new ApiError(500, '/organization/tasks/mine') }) as unknown as PluginHost['api']
 
@@ -123,5 +136,12 @@ describe('isOverdue', () => {
     expect(isOverdue({ status: 'open', dueDate: '2026-11-25' }, '2026-11-25')).toBe(false)
     expect(isOverdue({ status: 'done', dueDate: '2026-11-24' }, '2026-11-25')).toBe(false)
     expect(isOverdue({ status: 'open', dueDate: null }, '2026-11-25')).toBe(false)
+  })
+})
+
+describe('actionLabel', () => {
+  it('says "Corrigir" for a failed check and "Responder" for a question', () => {
+    expect(actionLabel('organization-failed-check')).toBe('Corrigir')
+    expect(actionLabel('assessment-question')).toBe('Responder')
   })
 })
