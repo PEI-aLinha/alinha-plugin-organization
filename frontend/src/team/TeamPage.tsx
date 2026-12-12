@@ -3,6 +3,7 @@ import { Link } from 'react-router'
 import { ClipboardList, UserPlus, Users } from 'lucide-react'
 import { errorMessage, formatDate, useApiMutation, useApiQuery, useHost } from '@alinha/plugin-sdk'
 import { Avatar, Badge, Button, buttonClass, Card, DataTable, EmptyState, ErrorState, initialsOf, Modal, PageHeader, SkeletonRows, useToast, type ColumnDef } from '@alinha/ui'
+import { AccessReviewCard } from './AccessReviewCard'
 import { AssignedTasks } from './AssignedTasks'
 import { InviteModal } from './InviteModal'
 import { ROLE_LABEL, TEAM_KEY, type Invitation, type Member } from './types'
@@ -49,6 +50,7 @@ export function TeamPage() {
   return (
     <>
       {header}
+      <AccessReviewCard />
       <section aria-labelledby="team-members" className="flex flex-col gap-3">
         <h2 id="team-members" className="section-title">Membros</h2>
         <DataTable data={members.data} columns={memberColumns(user?.id, manage, (member) => setConfirm({ kind: 'remove', member }))}

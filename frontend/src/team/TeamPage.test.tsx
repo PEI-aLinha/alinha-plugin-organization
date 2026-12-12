@@ -19,6 +19,7 @@ function fakeApi(members: Member[], invitations: Invitation[], onWrite?: (call: 
     calls.push({ path, init })
     if (!init?.method) {
       if (path === '/organization/tasks') return []
+      if (path === '/organization/access-review') return { lastReviewedAt: null, nextDueOn: null, due: true, members: null }
       return path.endsWith('/members') ? members : invitations
     }
     return onWrite?.({ path, init })
