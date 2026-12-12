@@ -4,6 +4,7 @@ import type { ApiResponse } from '@alinha/api-client'
 import { ApiError, type PluginHost } from '@alinha/plugin-sdk'
 import { renderWithHost } from '../test/renderWithHost'
 import { TasksPage, actionLabel, isOverdue } from './TasksPage'
+import { todayInLisbon } from './myDay'
 
 type Task = ApiResponse<'/api/organization/tasks/mine'>[number]
 
@@ -187,3 +188,69 @@ describe('actionLabel', () => {
     expect(actionLabel('assessment-question')).toBe('Responder')
   })
 })
+
+describe('the calendar view', () => {
+    const month = todayInLisbon().slice(0, 7)
+    const analyst: PluginHost['can'] = () => false
+
+    it('is the list until the person asks for the calendar, and reads no dates it does not show', async () => {
+      const api = vi.fn(async () => [task({ title: 'Responder ao MFA', dueDate: `${month}-01` })]) as unknown as PluginHost['api']
+      renderPage(api)
+
+      expect(await screen.findByRole('region', { name: 'Por fazer' })).toBeInTheDocument()
+      expect(screen.getByRole('radio', { name: 'Lista' })).toBeChecked()
+      expect(screen.queryByRole('grid')).toBeNull()
+      expect(api).not.toHaveBeenCalledWith('/assessment/roadmaps', expect.anything())
+    })
+
+    it('shows the tasks on their day, takes the person to the work and goes back to the list', async () => {
+      const api = vi.fn(async () => [task({ title: 'Responder ao MFA', dueDate: `${month}-01`, link: 'assessment/a1/questions/q1' })]) as unknown as PluginHost['api']
+      renderPage(api)
+      await screen.findByRole('region', { name: 'Por fazer' })
+
+      fireEvent.click(screen.getByRole('radio', { name: 'Calendário' }))
+
+      const grid = await screen.findByRole('grid')
+      expect(within(grid).getByText('Responder ao MFA')).toBeInTheDocument()
+      fireEvent.click(within(grid).getAllByRole('button', { name: /: 1 item/ })[0]!)
+      expect(screen.getByRole('link', { name: 'Abrir' })).toHaveAttribute('href', expect.stringContaining('assessment/a1/questions/q1'))
+      expect(screen.queryByRole('region', { name: 'Por fazer' })).toBeNull()
+
+      fireEvent.click(screen.getByRole('radio', { name: 'Lista' }))
+      expect(await screen.findByRole('region', { name: 'Por fazer' })).toBeInTheDocument()
+    })
+
+    it('opens on the calendar when the address says so', async () => {
+      const api = vi.fn(async () => [task({ dueDate: `${month}-01` })]) as unknown as PluginHost['api']
+      renderWithHost(<TasksPage />, { url: '/org/compagueda/tasks?vista=calendario', host: { api }, toasts: true })
+
+      expect(await screen.findByRole('grid')).toBeInTheDocument()
+      expect(screen.getByRole('radio', { name: 'Calendário' })).toBeChecked()
+    })
+
+    it('an analyst, who may read neither the plan nor the team\'s tasks, gets only their own tasks on it', async () => {
+      const api = vi.fn(async () => [task({ title: 'Responder ao MFA', dueDate: `${month}-01` })]) as unknown as PluginHost['api']
+      renderWithHost(<TasksPage />, { url: '/org/compagueda/tasks?vista=calendario', host: { api, can: analyst }, toasts: true })
+
+      expect(await within(await screen.findByRole('grid')).findByText('Responder ao MFA')).toBeInTheDocument()
+      const paths = (api as unknown as { mock: { calls: string[][] } }).mock.calls.map(([path]) => path)
+      expect(paths.filter((p) => p !== '/organization/consultants')).toEqual(['/organization/tasks/mine'])
+    })
+
+    it('who manages the team sees its tasks and the validated plan\'s deadlines too', async () => {
+      const api = vi.fn(async (path: string) => {
+        if (path === '/organization/tasks/mine') return []
+        if (path === '/organization/tasks') return [task({ title: 'Tarefa da equipa', dueDate: `${month}-02` })]
+        if (path === '/assessment/roadmaps') return [{ framework: 'nis2', frameworkTitle: 'NIS2', validated: true }, { framework: 'gdpr', frameworkTitle: 'RGPD', validated: false }]
+        if (path.startsWith('/assessment/roadmap?')) return { actions: [{ id: 'a1', title: 'Ativar o MFA', dueOn: `${month}-03`, status: 'todo' }] }
+        return path === '/dashboard-reports/summary' ? { frameworks: [] } : []
+      }) as unknown as PluginHost['api']
+      renderWithHost(<TasksPage />, { url: '/org/compagueda/tasks?vista=calendario', host: { api, can: () => true }, toasts: true })
+
+      const grid = await screen.findByRole('grid')
+      expect(await within(grid).findByText('Tarefa da equipa')).toBeInTheDocument()
+      expect(within(grid).getByText('Ativar o MFA')).toBeInTheDocument()
+      const paths = (api as unknown as { mock: { calls: string[][] } }).mock.calls.map(([path]) => path)
+      expect(paths.filter((p) => p.startsWith('/assessment/roadmap?'))).toEqual(['/assessment/roadmap?framework=nis2'])
+    })
+  })

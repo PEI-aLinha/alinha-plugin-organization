@@ -1,10 +1,12 @@
 import { useId } from 'react'
-import { Link } from 'react-router'
+import { Link, useSearchParams } from 'react-router'
 import { ArrowRight, CheckCircle2 } from 'lucide-react'
 import type { ApiResponse } from '@alinha/api-client'
 import { errorMessage, formatDate, useApiMutation, useApiQuery, useHost } from '@alinha/plugin-sdk'
-import { Badge, Button, Card, EmptyState, ErrorState, PageHeader, Pager, SkeletonRows, buttonClass, usePaged, useToast } from '@alinha/ui'
+import { Badge, Button, Card, Segmented, EmptyState, ErrorState, PageHeader, Pager, SkeletonRows, buttonClass, usePaged, useToast } from '@alinha/ui'
 import { ConsultantCard } from '../consultant/ConsultantCard'
+import { TasksCalendar } from './TasksCalendar'
+import { useCalendarItems } from './useCalendarItems'
 import { MyDayCard } from './MyDayCard'
 import { summarizeDay, todayInLisbon } from './myDay'
 
@@ -29,12 +31,25 @@ export function actionLabel(type: string): string {
   return 'Abrir'
 }
 
-/** The signed-in member's tasks in this organization (organization#7): only their own. */
+const VIEW_PARAM = 'vista'
+const CALENDAR_VIEW = 'calendario'
+
+/** The signed-in member's tasks in this organization (organization#7): only their own, as a list or on a calendar. */
 export function TasksPage() {
   const { user } = useHost()
+  const [params, setParams] = useSearchParams()
+  const calendar = params.get(VIEW_PARAM) === CALENDAR_VIEW
+  const setCalendar = (on: boolean) => setParams((current) => {
+    const next = new URLSearchParams(current)
+    if (on) next.set(VIEW_PARAM, CALENDAR_VIEW)
+    else next.delete(VIEW_PARAM)
+    return next
+  }, { replace: true })
   // Greets the person, as in the prototype; without a session the page keeps its name.
   const title = user?.name ? `Olá, ${user.name.trim().split(/\s+/)[0]}` : TITLE
   const tasks = useApiQuery<Task[]>(['organization', 'tasks', 'mine'], '/organization/tasks/mine')
+  const today = todayInLisbon()
+  const dates = useCalendarItems(tasks.data ?? [], today, calendar)
 
   if (tasks.isPending) {
     return (
@@ -61,17 +76,32 @@ export function TasksPage() {
     <>
       <PageHeader title={title} subtitle={subtitle} />
       {tasks.data.length > 0 && <MyDayCard day={summarizeDay(tasks.data)} />}
-      {open.length === 0 ? (
-        <EmptyState icon={<CheckCircle2 className="size-5" aria-hidden />} title="Não tem tarefas por fazer">
-          Quando lhe atribuírem trabalho, como responder a perguntas da avaliação, aparece aqui.
-        </EmptyState>
-      ) : (
-        <TaskList label="Por fazer" tasks={open} />
+      <ViewSwitch calendar={calendar} onChange={setCalendar} />
+      {calendar ? <TasksCalendar items={dates.items} loading={dates.isPending} today={today} /> : (
+        <>
+          {open.length === 0 ? (
+            <EmptyState icon={<CheckCircle2 className="size-5" aria-hidden />} title="Não tem tarefas por fazer">
+              Quando lhe atribuírem trabalho, como responder a perguntas da avaliação, aparece aqui.
+            </EmptyState>
+          ) : (
+            <TaskList label="Por fazer" tasks={open} />
+          )}
+          {done.length > 0 && <TaskList label="Concluídas" tasks={done} />}
+        </>
       )}
-      {done.length > 0 && <TaskList label="Concluídas" tasks={done} />}
       {/* Analysts have no organization page: here they find who to call in an emergency (FR34). */}
       <ConsultantCard className="mt-8 max-w-md" />
     </>
+  )
+}
+
+/** List or calendar: the same work seen two ways. The choice is in the address (`?vista=calendario`), so it survives a reload. */
+function ViewSwitch({ calendar, onChange }: { calendar: boolean; onChange: (calendar: boolean) => void }) {
+  return (
+    <div className="mt-6">
+      <Segmented ariaLabel="Ver como" value={calendar ? 'calendar' : 'list'} onChange={(view) => onChange(view === 'calendar')}
+        options={[{ value: 'list', label: 'Lista' }, { value: 'calendar', label: 'Calendário' }]} />
+    </div>
   )
 }
 

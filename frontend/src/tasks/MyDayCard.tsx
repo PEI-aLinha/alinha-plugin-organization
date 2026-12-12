@@ -1,5 +1,5 @@
 import { useId } from 'react'
-import { formatDate, useAskAssistant, useHost } from '@alinha/plugin-sdk'
+import { formatDate, useInlineAssistant, useHost } from '@alinha/plugin-sdk'
 import { Badge, Card, InlineAi, ProgressBar } from '@alinha/ui'
 import type { DayTask, MyDay } from './myDay'
 
@@ -15,7 +15,7 @@ const EXPLAIN_QUESTION =
 export function MyDayCard<T extends DayTask>({ day }: { day: MyDay<T> }) {
   const headingId = useId()
   const { can } = useHost()
-  const ask = useAskAssistant()
+  const ai = useInlineAssistant()
   return (
     <section aria-labelledby={headingId} className="mb-6">
       <Card className="flex flex-col gap-3 p-5">
@@ -35,7 +35,7 @@ export function MyDayCard<T extends DayTask>({ day }: { day: MyDay<T> }) {
             {day.next.dueDate && <span className="text-ink-soft"> · prazo {formatDate(day.next.dueDate)}</span>}
           </p>
         )}
-        {day.next && can('conversation', 'write') && <InlineAi label="Explicar com IA" question={EXPLAIN_QUESTION} onAsk={ask} />}
+        {day.next && can('conversation', 'write') && <InlineAi label="Explicar com IA" question={EXPLAIN_QUESTION} {...ai} />}
       </Card>
     </section>
   )
