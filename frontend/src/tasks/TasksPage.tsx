@@ -5,6 +5,8 @@ import type { ApiResponse } from '@alinha/api-client'
 import { errorMessage, formatDate, useApiMutation, useApiQuery, useHost } from '@alinha/plugin-sdk'
 import { Badge, Button, Card, EmptyState, ErrorState, PageHeader, Pager, SkeletonRows, buttonClass, usePaged, useToast } from '@alinha/ui'
 import { ConsultantCard } from '../consultant/ConsultantCard'
+import { MyDayCard } from './MyDayCard'
+import { summarizeDay, todayInLisbon } from './myDay'
 
 type Task = ApiResponse<'/api/organization/tasks/mine'>[number]
 
@@ -25,10 +27,6 @@ export function actionLabel(type: string): string {
   if (type.startsWith('code-repository-') || type.startsWith('external-surface-') || type.endsWith('-connect')) return 'Ligar'
   if (type.startsWith('risk-assets-') || type.endsWith('-register')) return 'Registar'
   return 'Abrir'
-}
-
-function todayInLisbon() {
-  return new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Lisbon' }).format(new Date())
 }
 
 /** The signed-in member's tasks in this organization (organization#7): only their own. */
@@ -62,6 +60,7 @@ export function TasksPage() {
   return (
     <>
       <PageHeader title={title} subtitle={subtitle} />
+      {tasks.data.length > 0 && <MyDayCard day={summarizeDay(tasks.data)} />}
       {open.length === 0 ? (
         <EmptyState icon={<CheckCircle2 className="size-5" aria-hidden />} title="Não tem tarefas por fazer">
           Quando lhe atribuírem trabalho, como responder a perguntas da avaliação, aparece aqui.

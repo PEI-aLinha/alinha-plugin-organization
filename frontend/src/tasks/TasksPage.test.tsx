@@ -121,6 +121,48 @@ describe('TasksPage', () => {
     expect(within(open).getByText('Tarefa 11')).toBeInTheDocument()
   })
 
+  it('opens with the day at a glance: progress, what is late and the next task', async () => {
+    const api = vi.fn(async () => [
+      task({ title: 'Atrasada', dueDate: '2020-01-02' }),
+      task({ title: 'Mais tarde', dueDate: '2099-12-05' }),
+      task({ title: 'Feita', status: 'done', completedAt: '2026-11-21T09:00:00Z' }),
+    ]) as unknown as PluginHost['api']
+
+    renderPage(api)
+
+    const day = await screen.findByRole('region', { name: 'O seu dia' })
+    expect(within(day).getByText('1 de 3 tarefas concluídas')).toBeInTheDocument()
+    expect(within(day).getByText('1 em atraso')).toBeInTheDocument()
+    expect(within(day).getByText(/Atrasada/)).toBeInTheDocument()
+  })
+
+  it('offers an AI explanation of the next task only to someone who may ask the assistant, and asks only on click', async () => {
+    const api = vi.fn(async (path: string, init?: { method?: string }) => {
+      if (path === '/assistant/conversations' && init?.method === 'POST') return { id: 'c1', messages: [] }
+      if (path === '/assistant/conversations/c1/messages') {
+        return { id: 'c1', messages: [{ role: 'assistant', text: 'Comece pela pergunta sobre **cópias**.', sources: [], organizationSources: [], notAnswered: false, heldForReview: false, createdAt: '2026-12-14T10:00:00Z' }] }
+      }
+      if (path === '/assistant/conversations/c1') return undefined
+      return [task({ title: 'Responder sobre cópias', dueDate: '2099-12-05' })]
+    }) as unknown as PluginHost['api']
+
+    renderWithHost(<TasksPage />, { url: '/org/compagueda/tasks', host: { api, can: () => true }, toasts: true })
+
+    const button = await screen.findByRole('button', { name: 'Explicar com IA' })
+    expect(api).not.toHaveBeenCalledWith('/assistant/conversations', expect.anything())
+    fireEvent.click(button)
+    expect(await screen.findByText(/Comece pela pergunta/)).toBeInTheDocument()
+  })
+
+  it('does not offer the AI explanation without permission to ask the assistant', async () => {
+    const api = vi.fn(async () => [task({})]) as unknown as PluginHost['api']
+
+    renderWithHost(<TasksPage />, { url: '/org/compagueda/tasks', host: { api, can: (resource: string) => resource !== 'conversation' }, toasts: true })
+
+    await screen.findByRole('region', { name: 'O seu dia' })
+    expect(screen.queryByRole('button', { name: 'Explicar com IA' })).toBeNull()
+  })
+
   it('shows the error with a retry', async () => {
     const api = vi.fn(async () => { throw new ApiError(500, '/organization/tasks/mine') }) as unknown as PluginHost['api']
 
