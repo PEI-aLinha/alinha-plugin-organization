@@ -335,7 +335,8 @@ class ChatActionsIntegrationTest {
         assertThat(result.entities.single().type).isEqualTo("member")
         assertThat(result.entities.single().id).isEqualTo(analyst)
         assertThat(result.entities.single().label).isEqualTo("Pessoa (analista)")
-        assertThat(result.facts.joinToString { it.label + it.value }).doesNotContain("@", "empresa.pt", analyst)
+        assertThat(result.facts.joinToString { it.label + it.value }).doesNotContain("@", "empresa.pt")
+        assertThat(result.facts.single { it.value.contains("analista") }.value).endsWith("id=$analyst")
         assertThat(result.facts.first().value).isEqualTo("2")
     }
 
@@ -374,6 +375,7 @@ class ChatActionsIntegrationTest {
         assertThat(result.entities.single().id).isEqualTo(id)
         assertThat(result.entities.single().label).startsWith("Convite de analista de ")
         assertThat(result.facts.joinToString { it.label + it.value }).doesNotContain("@", "convidado")
+        assertThat(result.facts.last().value).endsWith("id=$id")
         val action = card("revoke-invitation", "invitationId", id, "responsible", result.entities).single()
         assertThat(action.summary).contains("Cancelar o convite").contains("deixa de funcionar")
         mvc.delete("/api" + action.request!!.path) { header("Authorization", bearer("responsible")) }.andExpect { status { isNoContent() } }

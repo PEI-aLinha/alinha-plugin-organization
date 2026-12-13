@@ -54,11 +54,14 @@ class ListMembersTool(private val members: MembersService, private val tenants: 
         val labels = memberLabels(team)
         return AssistantToolResult(
             listOf(AssistantFact("Membros da equipa", team.size.toString())) +
-                team.map { AssistantFact(labels.getValue(it.subject), "função: ${ROLE_LABELS[it.role] ?: it.role}") },
+                team.map { AssistantFact(labels.getValue(it.subject), "função: ${ROLE_LABELS[it.role] ?: it.role}${memberIdSuffix(it)}") },
             team.filter { it.role == ANALYST }.map { AssistantEntity(MEMBER_ENTITY, it.subject, labels.getValue(it.subject)) },
         )
     }
 }
+
+/** Only analysts can be removed, so only they carry the id (`memberId`) the action needs. */
+private fun memberIdSuffix(member: TenantMember) = if (member.role == ANALYST) "; id=${member.subject}" else ""
 
 /** `Convite de 13/12/2026 14:05`: the e-mail is not shown (the page lists it, the assistant does not need it). */
 internal fun invitationLabel(invitation: PendingInvitation) = "Convite de analista de ${MINUTE.format(invitation.createdAt)}"
@@ -83,7 +86,7 @@ class ListInvitationsTool(private val members: MembersService, private val tenan
         if (pending.isEmpty()) return null
         return AssistantToolResult(
             listOf(AssistantFact("Convites pendentes", pending.size.toString())) + pending.map {
-                AssistantFact(invitationLabel(it), "${state(it, Instant.now())}; válido até ${DAY.format(it.expiresAt)}")
+                AssistantFact(invitationLabel(it), "${state(it, Instant.now())}; válido até ${DAY.format(it.expiresAt)}; id=${it.id}")
             },
             pending.map { AssistantEntity(INVITATION_ENTITY, it.id.toString(), invitationLabel(it)) },
         )

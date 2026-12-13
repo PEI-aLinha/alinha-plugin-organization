@@ -159,7 +159,7 @@ internal fun taskFact(task: TaskView, today: LocalDate): AssistantFact {
         task.status == TaskStatus.OPEN && due.isBefore(today) -> "prazo: $due (em atraso)"
         else -> "prazo: $due"
     }
-    return AssistantFact(task.title, "tipo: ${task.typeLabel}; estado: $state; $deadline")
+    return AssistantFact(task.title, "tipo: ${task.typeLabel}; estado: $state; $deadline; id=${task.id}")
 }
 
 internal fun taskEntity(type: String, task: TaskView) = AssistantEntity(type, task.id.toString(), task.title.take(MAX_ENTITY_LABEL))

@@ -88,7 +88,7 @@ class OrganizationChatActions : AssistantActionProvider {
             id = "cancel-task",
             kind = AssistantActionKind.WRITE,
             label = "Cancelar uma tarefa",
-            description = "Cancels an open task of the organization. For who manages the team's tasks. Look the task up with " +
+            description = "Destructive: cancels an open task of the organization. For who manages the team's tasks. Look the task up with " +
                 "list_team_tasks or get_task first.",
             permission = AssistantPermissionSpec("task", "manage"),
             request = AssistantRequestSpec("DELETE", "/organization/tasks/{taskId}"),
@@ -100,7 +100,7 @@ class OrganizationChatActions : AssistantActionProvider {
             id = "remove-member",
             kind = AssistantActionKind.WRITE,
             label = "Remover um membro da equipa",
-            description = "Removes an analyst from the organization's team. For the Designated Officer. Look the member up " +
+            description = "Destructive and irreversible: removes an analyst from the organization's team. For the Designated Officer. Look the member up " +
                 "with list_members first. Only when the person asks to remove that member.",
             permission = MEMBER_MANAGE_PERMISSION,
             request = AssistantRequestSpec("DELETE", "/organization/members/{memberId}"),

@@ -126,7 +126,7 @@ class TaskAssistantTest {
         val result = run("get_task", "analyst", ana, mapOf("taskId" to own.id.toString()))!!
 
         assertThat(result.facts.map { it.label to it.value }).containsExactly(
-            "Responder à pergunta q1" to "tipo: Pergunta da avaliação; estado: aberta; prazo: 2999-01-01",
+            "Responder à pergunta q1" to "tipo: Pergunta da avaliação; estado: aberta; prazo: 2999-01-01; id=${own.id}",
         )
         assertThat(result.facts.joinToString { it.label + it.value }).doesNotContain(ana, bruno, "link")
         assertThat(result.entities).containsExactly(AssistantEntity("task", own.id.toString(), "Responder à pergunta q1"))
