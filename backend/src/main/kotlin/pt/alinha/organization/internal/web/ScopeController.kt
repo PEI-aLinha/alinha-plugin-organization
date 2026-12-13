@@ -1,6 +1,7 @@
 package pt.alinha.organization.internal.web
 
 import org.springframework.web.bind.annotation.GetMapping
+import org.springframework.web.bind.annotation.PatchMapping
 import org.springframework.web.bind.annotation.PutMapping
 import org.springframework.web.bind.annotation.RequestBody
 import org.springframework.web.bind.annotation.RequestMapping
@@ -27,6 +28,9 @@ data class ApplicabilityAnswersUpdate(
     fun toInput() = ApplicabilityAnswersInput(publicBody, annualBalanceSheetEur, nis2, gdpr, aiAct)
 }
 
+/** Body of `PATCH /scope/answers`: one yes-or-no question by its flat name (`publicBody`, ...) and `yes` or `no`. */
+data class ScopeAnswerPatch(val question: String? = null, val answer: String? = null)
+
 /** Body of `PUT /scope/qualification`: the Qualification Act plus the version it was loaded with (null the first time). */
 data class CncsQualificationUpdate(
     val version: Long? = null,
@@ -50,6 +54,11 @@ class ScopeController(private val scopes: ScopeService) {
     @PutMapping("/answers")
     fun saveAnswers(@RequestBody body: ApplicabilityAnswersUpdate): ScopeView =
         scopes.saveAnswers(body.toInput(), body.version)
+
+    /** One question at a time, no version needed: for the assistant's card. The page keeps using the `PUT`. */
+    @RequiresPermission("organization", "edit")
+    @PatchMapping("/answers")
+    fun answerQuestion(@RequestBody body: ScopeAnswerPatch): ScopeView = scopes.answerQuestion(body.question, body.answer)
 
     @RequiresPermission("organization", "edit")
     @PutMapping("/qualification")

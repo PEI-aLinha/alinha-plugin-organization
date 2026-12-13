@@ -208,8 +208,8 @@ class OrganizationAssistantToolsTest {
         assertThat(facts.first()).isEqualTo(AssistantFact("Tarefas encontradas", "3"))
         assertThat(facts.drop(1).map { it.label })
             .containsExactly("Responder sobre o controlo X", "Responder à pergunta q1", "Responder à pergunta q3")
-        assertThat(facts[1].value).isEqualTo("tipo: $LABEL; estado: aberta; prazo: 2999-12-05")
-        assertThat(facts[3].value).isEqualTo("tipo: $LABEL; estado: aberta; sem prazo")
+        assertThat(facts[1].value).startsWith("tipo: $LABEL; estado: aberta; prazo: 2999-12-05; id=")
+        assertThat(facts[3].value).startsWith("tipo: $LABEL; estado: aberta; sem prazo; id=")
         assertThat(facts.text()).doesNotContain(bruno, ana)
     }
 

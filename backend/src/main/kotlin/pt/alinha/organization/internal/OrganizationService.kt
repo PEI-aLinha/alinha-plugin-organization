@@ -14,9 +14,13 @@ import pt.alinha.organization.api.OrganizationApi
 import pt.alinha.organization.api.OrganizationProfileView
 import pt.alinha.organization.api.PermanentContactView
 import pt.alinha.organization.events.OrganizationRegistered
+import pt.alinha.organization.internal.domain.AddressInput
+import pt.alinha.organization.internal.domain.ContactsInput
 import pt.alinha.organization.internal.domain.FieldError
+import pt.alinha.organization.internal.domain.PermanentContactInput
 import pt.alinha.organization.internal.domain.OrganizationProfile
 import pt.alinha.organization.internal.domain.OrganizationProfileInput
+import pt.alinha.organization.internal.domain.OrganizationProfilePatch
 import pt.alinha.organization.internal.domain.OrganizationProfileValidator
 import pt.alinha.organization.internal.domain.Sectors
 import pt.alinha.organization.internal.domain.Validation
@@ -74,6 +78,41 @@ class OrganizationService(
         }
         val profile = validated(input, missingVersion)
         if (version != entity.version) throw StaleVersionException()
+        return apply(entity, profile)
+    }
+
+    /**
+     * Changes only the descriptive fields [patch] carries and keeps everything else (organization#2, assistant). The
+     * current version is read here, so the caller needs none: for a flat, one-shot operation (the assistant's card)
+     * rather than a form that may be stale. The NIF, contacts, address and domain are never touched.
+     */
+    @Transactional
+    fun patch(patch: OrganizationProfilePatch): OrganizationProfileView {
+        val entity = profiles.findFirstBy() ?: throw OrganizationNotRegisteredException()
+        if (patch.isEmpty()) {
+            throw InvalidOrganizationException(listOf(FieldError("body", "Indique pelo menos um campo a alterar.")))
+        }
+        val current = entity.toProfile()
+        val sectorChanged = patch.sector != null && patch.sector != current.sector
+        val input = OrganizationProfileInput(
+            name = current.name,
+            nif = current.nif,
+            cae = patch.cae ?: current.cae,
+            sector = patch.sector ?: current.sector,
+            // A subsector belongs to one sector: a new sector without one of its own leaves none.
+            subsector = patch.subsector ?: if (sectorChanged) null else current.subsector,
+            services = patch.services ?: current.services,
+            employees = patch.employees ?: current.employees.toLong(),
+            turnover = patch.turnover ?: current.turnover,
+            address = AddressInput(current.address.street, current.address.postalCode, current.address.city),
+            contacts = ContactsInput(current.contacts.phone, current.contacts.email),
+            permanentContact = PermanentContactInput(current.permanentContact.name, current.permanentContact.phone),
+            domain = current.domain,
+        )
+        return apply(entity, validated(input))
+    }
+
+    private fun apply(entity: OrganizationProfileEntity, profile: OrganizationProfile): OrganizationProfileView {
         // The NIF identifies the company: it is fixed at registration (product decision, organization#2).
         if (profile.nif != entity.nif) {
             throw InvalidOrganizationException(listOf(FieldError("nif", "O NIF não pode ser alterado depois do registo.")))

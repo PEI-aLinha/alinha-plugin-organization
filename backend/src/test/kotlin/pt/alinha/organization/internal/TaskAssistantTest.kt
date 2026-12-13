@@ -54,7 +54,7 @@ class TaskAssistantTest {
     @Autowired private lateinit var mvc: MockMvc
     @Autowired private lateinit var tenants: TenantContext
     @Autowired private lateinit var tools: List<AssistantTool>
-    @Autowired private lateinit var provider: AssistantActionProvider
+    @Autowired private lateinit var providers: List<AssistantActionProvider>
     @Autowired private lateinit var taskApi: TaskApi
     @Autowired private lateinit var tx: TransactionTemplate
 
@@ -83,7 +83,7 @@ class TaskAssistantTest {
         return tenants.runAs(requestTenant) { tx.execute { tools.single { it.spec.name == name }.call(caller, args) } }
     }
 
-    private fun actions(granted: Set<String>) = AssistantActions(listOf(provider), permissions(granted))
+    private fun actions(granted: Set<String>) = AssistantActions(providers, permissions(granted))
 
     private fun token(role: String, subject: String) = "Bearer $role.$subject.${tenant.value}"
 
@@ -126,7 +126,7 @@ class TaskAssistantTest {
         val result = run("get_task", "analyst", ana, mapOf("taskId" to own.id.toString()))!!
 
         assertThat(result.facts.map { it.label to it.value }).containsExactly(
-            "Responder à pergunta q1" to "tipo: Pergunta da avaliação; estado: aberta; prazo: 2999-01-01",
+            "Responder à pergunta q1" to "tipo: Pergunta da avaliação; estado: aberta; prazo: 2999-01-01; id=${own.id}",
         )
         assertThat(result.facts.joinToString { it.label + it.value }).doesNotContain(ana, bruno, "link")
         assertThat(result.entities).containsExactly(AssistantEntity("task", own.id.toString(), "Responder à pergunta q1"))
