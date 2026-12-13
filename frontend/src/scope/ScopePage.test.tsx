@@ -39,6 +39,7 @@ describe('ScopePage', () => {
     await screen.findByRole('region', { name: 'Entidade importante' })
     expect(screen.queryByRole('button', { name: 'O que fazer primeiro?' })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Perguntar ao assistente' })).not.toBeInTheDocument()
+    expect(screen.getByRole('link', { name: /Voltar à organização/ })).toBeInTheDocument()
   })
 
   it('shows a loading state while the scope is on its way', () => {
