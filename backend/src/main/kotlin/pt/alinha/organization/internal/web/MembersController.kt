@@ -7,6 +7,7 @@ import org.springframework.web.bind.annotation.PathVariable
 import org.springframework.web.bind.annotation.PostMapping
 import org.springframework.web.bind.annotation.RequestBody
 import org.springframework.web.bind.annotation.RequestMapping
+import org.springframework.web.bind.annotation.RequestParam
 import org.springframework.web.bind.annotation.ResponseStatus
 import org.springframework.web.bind.annotation.RestController
 import pt.alinha.core.access.RequiresPermission
@@ -36,7 +37,8 @@ class MembersController(private val members: MembersService) {
 
     @RequiresPermission("member", "read")
     @GetMapping("/members")
-    fun members(): List<MemberView> = members.members().map { MemberView(it.subject, it.name, it.email, it.role) }
+    fun members(@RequestParam(required = false) page: Int?, @RequestParam(required = false) pageSize: Int?): Any =
+        members.members().map { MemberView(it.subject, it.name, it.email, it.role) }.pagedOrAll(page, pageSize)
 
     @RequiresPermission("member", "manage")
     @DeleteMapping("/members/{memberId}")

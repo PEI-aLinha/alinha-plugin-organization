@@ -66,6 +66,11 @@ class OrganizationProblems {
     }
 
     @ExceptionHandler
+    fun invalidPage(e: InvalidPageException) =
+        problem(HttpStatus.BAD_REQUEST, "VALIDATION_FAILED", "Há dados por corrigir.")
+            .apply { setProperty("errors", listOf(mapOf("field" to e.field, "message" to INVALID_VALUE))) }
+
+    @ExceptionHandler
     fun nifTaken(e: NifAlreadyRegisteredException) =
         problem(HttpStatus.CONFLICT, "NIF_ALREADY_REGISTERED", "Já existe uma organização registada com este NIF.")
 

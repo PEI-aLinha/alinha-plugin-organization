@@ -1,8 +1,9 @@
 import { useState } from 'react'
 import { Link } from 'react-router'
 import { ArrowLeft, Scale } from 'lucide-react'
-import { ApiError, errorMessage, useApiQuery, useHost } from '@alinha/plugin-sdk'
-import { EmptyState, ErrorState, LegalAssistant, PageHeader, SkeletonRows, buttonClass, type AssistantAnswer } from '@alinha/ui'
+import { ApiError, useApiQuery, useHost } from '@alinha/plugin-sdk'
+import { EmptyState, ErrorState, PageHeader, SkeletonRows, buttonClass } from '@alinha/ui'
+import { PageAi, type AiQuestion } from '../shared/PageAi'
 import { QualificationModal } from './QualificationModal'
 import { ScopeQuestions } from './ScopeQuestions'
 import { ScopeResult } from './ScopeResult'
@@ -10,6 +11,11 @@ import type { Scope } from './scopeForm'
 
 const TITLE = 'Âmbito regulatório'
 const SUBTITLE = 'Que leis de cibersegurança, dados pessoais e inteligência artificial se aplicam à empresa.'
+
+const AI_QUESTIONS: readonly [AiQuestion, ...AiQuestion[]] = [
+  { label: 'Explicar o âmbito com IA', question: 'Explica-me, em poucas frases e em linguagem simples, que leis de cibersegurança, dados pessoais e inteligência artificial se aplicam à minha organização e porquê.' },
+  { label: 'O que fazer primeiro?', question: 'Com base no âmbito regulatório da minha organização, o que devo tratar primeiro e porquê?' },
+]
 
 const isNotRegistered = (error: unknown) =>
   error instanceof ApiError && error.status === 404 && error.problem?.code === 'ORGANIZATION_NOT_REGISTERED'
@@ -19,7 +25,7 @@ const isNotRegistered = (error: unknown) =>
  * classification and the laws that apply, and the official CNCS qualification, which overrides the suggestion.
  */
 export function ScopePage() {
-  const { api, can } = useHost()
+  const { can } = useHost()
   const canEdit = can('organization', 'edit')
   const scope = useApiQuery<Scope>(['organization', 'scope'], '/organization/scope')
   const [editing, setEditing] = useState(false)
@@ -31,26 +37,8 @@ export function ScopePage() {
       <ArrowLeft className="size-4" aria-hidden />Voltar à organização
     </Link>
   )
-  // FR21: the scope is not about one control, so the question carries no framework, control id or version. The
-  // message shown on failure is the backend's own, in Portuguese (errorMessage), not the technical one.
-  const ask = async (question: string): Promise<AssistantAnswer> => {
-    try {
-      return await api<AssistantAnswer>('/ai/assistant/ask', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ question }),
-      })
-    } catch (error) {
-      throw new Error(errorMessage(error), { cause: error })
-    }
-  }
   const header = (
-    <PageHeader title={TITLE} subtitle={SUBTITLE} actions={
-      <>
-        {can('assistant', 'ask') && <LegalAssistant onAsk={ask} />}
-        {back}
-      </>
-    } />
+    <PageHeader title={TITLE} subtitle={SUBTITLE} actions={back} />
   )
 
   if (scope.isPending) {
@@ -98,6 +86,7 @@ export function ScopePage() {
   return (
     <>
       {header}
+      <PageAi questions={AI_QUESTIONS} />
       <ScopeResult scope={data} canEdit={canEdit} onEditAnswers={() => setEditing(true)}
         onRegisterQualification={() => setQualifying(true)} />
       {/* Keyed by version: after a conflict, the reloaded qualification starts the form again. */}

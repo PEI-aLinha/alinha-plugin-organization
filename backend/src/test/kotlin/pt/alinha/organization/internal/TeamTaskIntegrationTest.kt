@@ -22,6 +22,7 @@ import org.springframework.test.web.servlet.post
 import org.springframework.transaction.support.TransactionTemplate
 import pt.alinha.core.tenant.TenantContext
 import pt.alinha.organization.api.TaskApi
+import pt.alinha.organization.api.TaskReminder
 import pt.alinha.organization.api.TaskAssignment
 import pt.alinha.organization.api.TaskStatus
 import pt.alinha.organization.events.TaskAssigned
@@ -192,6 +193,22 @@ class TeamTaskIntegrationTest {
     }
 
     @Test
+    fun `another plugin reminds through TaskApi, once a day, and never for a done or missing task`() {
+        assign("q1", ana, LocalDate.of(2026, 12, 10))
+
+        assertThat(asTenant { tasks.remind(QUESTION, "q1") }).isEqualTo(TaskReminder.SENT)
+        assertThat(asTenant { tasks.remind(QUESTION, "q1") }).isEqualTo(TaskReminder.TOO_SOON)
+        assertThat(events.of<TaskReminderRequested>()).hasSize(1)
+        assertThat(audit(TASK_REMINDED)).hasSize(1)
+
+        assign("q2", ana)
+        asTenant { tasks.complete(QUESTION, "q2") }
+        assertThat(asTenant { tasks.remind(QUESTION, "q2") }).isEqualTo(TaskReminder.NO_OPEN_TASK)
+        assertThat(asTenant { tasks.remind(QUESTION, "missing") }).isEqualTo(TaskReminder.NO_OPEN_TASK)
+        assertThat(events.of<TaskReminderRequested>()).hasSize(1)
+    }
+
+    @Test
     fun `a reminder is published at most once a day, and never for a done task`() {
         val task = assign("q1", ana, LocalDate.of(2026, 12, 10))
         val remind = { mvc.post("$TASKS/${task.id}/remind") { header("Authorization", asOfficer()) } }
@@ -239,5 +256,30 @@ class TeamTaskIntegrationTest {
 
         assertThat(events.of<TaskCompleted>()).singleElement().extracting("reference").isEqualTo("q1")
         assertThat(asTenant { tasks.tasks(QUESTION) }.single { it.reference == "q2" }.status).isEqualTo(TaskStatus.OPEN)
+    }
+
+    @Test
+    fun `the organization's tasks page through with a stable order, and stay a plain array without parameters`() {
+        (1..5).forEach { assign("q$it", if (it % 2 == 0) ana else bruno, LocalDate.of(2026, 12, it)) }
+        assign("elsewhere", ana, tenantId = TenantId(UUID.randomUUID()))
+
+        mvc.get(TASKS) { header("Authorization", asOfficer()) }.andExpect { jsonPath("$.length()") { value(5) } }
+        mvc.get("$TASKS?page=1&pageSize=2") { header("Authorization", asOfficer()) }.andExpect {
+            status { isOk() }
+            jsonPath("$.total") { value(5) }
+            jsonPath("$.items.length()") { value(2) }
+            jsonPath("$.items[0].reference") { value("q3") }
+            jsonPath("$.items[1].reference") { value("q4") }
+        }
+        mvc.get("$TASKS?page=9&pageSize=2") { header("Authorization", asOfficer()) }.andExpect {
+            jsonPath("$.items.length()") { value(0) }
+            jsonPath("$.total") { value(5) }
+        }
+        mvc.get("$TASKS?pageSize=101") { header("Authorization", asOfficer()) }.andExpect { status { isBadRequest() } }
+    }
+
+    @Test
+    fun `an analyst is still refused the organization's tasks when paging`() {
+        mvc.get("$TASKS?page=0&pageSize=5") { header("Authorization", token("analyst", ana)) }.andExpect { status { isForbidden() } }
     }
 }

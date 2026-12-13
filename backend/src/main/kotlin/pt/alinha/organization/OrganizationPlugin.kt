@@ -19,7 +19,7 @@ class OrganizationPlugin : AlinhaPlugin {
             "OrganizationRegistered", "ConsultantAssigned", "TaskAssigned", "TaskCompleted", "TaskCancelled", "TaskReminderRequested",
         ),
         // Its own event: the consultant assignment runs after the registration commits (organization#5).
-        consumes = setOf("OrganizationRegistered"),
+        consumes = setOf("OrganizationRegistered", "EvidenceCollected"),
         permissions = setOf(REGISTER, READ, SUMMARY, EDIT, TASKS, TASK_MANAGE, MEMBER_READ, MEMBER_MANAGE, INVITATION_ACCEPT),
         rolePermissions = mapOf(
             // A new account (ADR 0004) may only register its organization or join one it was invited to (ADR 0007).

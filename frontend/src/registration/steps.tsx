@@ -2,7 +2,8 @@ import type { ComponentProps, ReactNode } from 'react'
 import { Button, Field, Section, Select, TextArea, TextInput, twoColumns } from '@alinha/ui'
 import { InfoTip } from '../InfoTip'
 import type { FieldKey, OrganizationErrors, OrganizationForm, StepId } from './organizationForm'
-import { SECTORS, sectorById } from './sectors'
+import { NIF_KIND_HINT, nifKind, suggestActivity } from './prefill'
+import { SECTORS, sectorById, sectorLabel } from './sectors'
 
 export interface StepProps {
   form: OrganizationForm
@@ -21,12 +22,14 @@ interface TextFieldProps extends InputExtras {
   /** The explanation, in an (i) beside the label instead of a hint under the field (organization#41). */
   tip?: string
   tipLabel?: string
+  /** What the form already knows from the value, shown under the field while it has no error. */
+  hint?: string
 }
 
 /** A text field bound to one form key. */
-function TextField({ step: { form, errors, onChange }, name, label, tip, tipLabel, ...extra }: TextFieldProps) {
+function TextField({ step: { form, errors, onChange }, name, label, tip, tipLabel, hint, ...extra }: TextFieldProps) {
   const field = (
-    <Field label={label} error={errors[name]}>
+    <Field label={label} error={errors[name]} hint={hint}>
       {(p) => (
         <TextInput id={p.id} aria-describedby={[p.describedBy, tip ? `tip-${name}` : undefined].filter(Boolean).join(' ') || undefined} aria-required={p.required} invalid={p.invalid}
           name={name} value={form[name]} onChange={(e) => onChange({ [name]: e.target.value })} {...extra} />
@@ -38,13 +41,19 @@ function TextField({ step: { form, errors, onChange }, name, label, tip, tipLabe
   return <div className="relative">{field}<span id={`tip-${name}`} className="sr-only">{tip}</span><InfoTip label={tipLabel ?? 'Mais informação'}>{tip}</InfoTip></div>
 }
 
+function nifKindHint(nif: string): string | undefined {
+  const kind = nifKind(nif)
+  return kind ? NIF_KIND_HINT[kind] : undefined
+}
+
 function CompanyStep(props: StepProps) {
   return (
     <Section title="Identificação da empresa" description="Encontra estes dados na certidão permanente.">
       <TextField step={props} name="name" label="Denominação" tip="O nome oficial da empresa." tipLabel="Sobre a denominação" autoComplete="organization" placeholder="Ex.: Componentes Águeda, Lda." />
       <div className={twoColumns}>
         {/* 9 digits plus two separators the server ignores ("509 180 027"); the CAE is 5 digits (organization#41). */}
-        <TextField step={props} name="nif" label="NIF" tip="São 9 dígitos. Pode escrevê-los com espaços." tipLabel="Sobre o NIF" inputMode="numeric" maxLength={11} placeholder="Ex.: 509 180 027" />
+        <TextField step={props} name="nif" label="NIF" tip="São 9 dígitos. Pode escrevê-los com espaços." tipLabel="Sobre o NIF" inputMode="numeric" maxLength={11} placeholder="Ex.: 509 180 027"
+          hint={nifKindHint(props.form.nif)} />
         <TextField step={props} name="cae" label="Código CAE principal" tip="São 5 dígitos e descrevem a atividade principal da empresa. Está na certidão permanente." tipLabel="Sobre o código CAE" inputMode="numeric" maxLength={5} placeholder="Ex.: 29320" />
       </div>
     </Section>
@@ -53,9 +62,20 @@ function CompanyStep(props: StepProps) {
 
 function ActivityStep({ form, errors, onChange }: StepProps) {
   const sector = sectorById(form.sector)
+  // The CAE typed in the first step points to a sector: offered, never filled in without a click.
+  const suggestion = form.sector === '' ? suggestActivity(form.cae) : undefined
   const hasSubsectors = !!sector && sector.subsectors.length > 0
   return (
     <Section title="Atividade" description="O setor ajuda a perceber que regras de cibersegurança (NIS2) se podem aplicar à empresa.">
+      {suggestion && (
+        <div className="flex flex-wrap items-center gap-3 rounded-[10px] bg-paper-soft px-3.5 py-2.5 text-sm" role="note">
+          <span className="min-w-0 flex-1">
+            Pelo código CAE {form.cae}, o setor pode ser <strong>{sectorLabel(suggestion.sector, suggestion.subsector)}</strong>.
+            Confirme se está certo.
+          </span>
+          <Button variant="secondary" onClick={() => onChange(suggestion)}>Usar esta sugestão</Button>
+        </div>
+      )}
       <div className={twoColumns}>
         <Field label="Setor" error={errors.sector}>
           {(p) => (
