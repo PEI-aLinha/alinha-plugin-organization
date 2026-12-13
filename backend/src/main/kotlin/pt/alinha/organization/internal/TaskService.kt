@@ -10,6 +10,7 @@ import pt.alinha.core.tenant.TenantContext
 import pt.alinha.organization.api.TaskApi
 import pt.alinha.organization.api.TaskAssignment
 import pt.alinha.organization.api.TaskStatus
+import pt.alinha.organization.api.TaskReminder
 import pt.alinha.organization.api.TaskView
 import pt.alinha.organization.events.TaskAssigned
 import pt.alinha.organization.events.TaskCancelled
@@ -133,6 +134,18 @@ class TaskService(
 
     @Transactional(readOnly = true)
     override fun tasks(type: String): List<TaskView> = tasks.findByType(type.trim()).map { it.toView() }
+
+    @Transactional
+    override fun remind(type: String, reference: String): TaskReminder {
+        val task = tasks.findByTypeAndReference(type.trim(), reference.trim())
+        if (task == null || task.status == TaskStatus.DONE) return TaskReminder.NO_OPEN_TASK
+        return try {
+            remind(task.id)
+            TaskReminder.SENT
+        } catch (_: TaskRemindedRecentlyException) {
+            TaskReminder.TOO_SOON
+        }
+    }
 
     /** The caller's tasks in the current tenant: open ones first, by due date (none last), then the done ones. */
     @Transactional(readOnly = true)

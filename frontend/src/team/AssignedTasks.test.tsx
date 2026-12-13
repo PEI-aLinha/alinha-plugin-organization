@@ -1,11 +1,11 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
-import type { ApiResponse } from '@alinha/api-client'
+import type { components } from '@alinha/api-client'
 import { ApiError, type PluginHost } from '@alinha/plugin-sdk'
 import { renderWithHost } from '../test/renderWithHost'
 import { AssignedTasks } from './AssignedTasks'
 
-type Task = ApiResponse<'/api/organization/tasks/mine'>[number]
+type Task = components['schemas']['Task']
 
 const ANA = 'sub-ana'
 const task = (over: Partial<Task>): Task => ({
@@ -19,7 +19,12 @@ type Handler = (path: string, init?: RequestInit) => unknown
 function render(list: Task[], onWrite: Handler = () => list[0]) {
   const api = vi.fn(async (path: string, init?: RequestInit) => {
     if (path === '/users/names') return { names: { [ANA]: { name: 'Ana Lopes', kind: 'person' } } }
-    if (!init?.method) return list
+    if (!init?.method) {
+      const query = new URLSearchParams(path.split('?')[1])
+      const page = Number(query.get('page') ?? 0)
+      const pageSize = Number(query.get('pageSize') ?? 20)
+      return { items: list.slice(page * pageSize, (page + 1) * pageSize), page, pageSize, total: list.length }
+    }
     const answer = onWrite(path, init)
     if (answer instanceof Error) throw answer
     return answer
@@ -31,6 +36,20 @@ function render(list: Task[], onWrite: Handler = () => list[0]) {
 const table = () => screen.findByRole('table', { name: /Tarefas atribuídas/ })
 
 describe('AssignedTasks (organization#39)', () => {
+  it('reads the tasks one server page at a time', async () => {
+    const many = Array.from({ length: 45 }, (_, i) => task({ title: `Tarefa ${String(i).padStart(2, '0')}` }))
+    const api = render(many)
+
+    expect(within(await table()).getAllByRole('row')).toHaveLength(21)
+    expect(api).toHaveBeenCalledWith('/organization/tasks?page=0&pageSize=20', expect.anything())
+    expect(screen.getByText('1–20 de 45')).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Página seguinte' }))
+    expect(await screen.findByText('21–40 de 45')).toBeInTheDocument()
+    expect(api).toHaveBeenCalledWith('/organization/tasks?page=1&pageSize=20', expect.anything())
+    expect(await within(await table()).findByText('Tarefa 20')).toBeInTheDocument()
+  })
+
   it('lists every task with who has it and by when, and actions only on open ones', async () => {
     render([task({}), task({ title: 'Registar o servidor', status: 'done', completedAt: '2026-11-21T10:00:00Z' })])
 

@@ -13,10 +13,31 @@ const renderPage = (api: PluginHost['api'], canEdit = true) =>
   renderWithHost(<ScopePage />, { toasts: true, host: { api, can: (_resource, action = 'read') => action === 'read' || canEdit } })
 
 describe('ScopePage', () => {
-  it('no longer offers the «Perguntar ao assistente» button: the chat widget replaces it', async () => {
-    renderWithHost(<ScopePage />, { toasts: true, host: { api: returning(SCOPE_ANSWERED) } })
+  it('offers AI questions about the scope and sends the one clicked to the assistant', async () => {
+    const api = vi.fn(async (path: string, init?: RequestInit) => {
+      if (path === '/assistant/conversations' && init?.method === 'POST') return { id: 'c1', messages: [] }
+      if (path === '/assistant/conversations/c1/messages') {
+        return { id: 'c1', messages: [{ role: 'assistant', text: 'O RGPD aplica-se às empresas que tratam dados.', sources: ['RGPD, art. 2.º, n.º 1'], organizationSources: [], notAnswered: false, heldForReview: false, createdAt: '2026-12-02T10:00:00Z' }] }
+      }
+      return SCOPE_ANSWERED
+    }) as unknown as PluginHost['api'] & ReturnType<typeof vi.fn>
+    renderWithHost(<ScopePage />, { toasts: true, host: { api } })
+
+    fireEvent.click(await screen.findByRole('button', { name: 'O que fazer primeiro?' }))
+
+    expect(await screen.findByText(/O RGPD aplica-se às empresas/)).toBeInTheDocument()
+    const [, init] = api.mock.calls.find(([path]) => path === '/assistant/conversations/c1/messages')!
+    expect(JSON.parse((init as RequestInit).body as string).text).toMatch(/o que devo tratar primeiro/)
+  })
+
+  it('does not offer the AI questions to someone who may not use the assistant', async () => {
+    renderWithHost(<ScopePage />, {
+      toasts: true,
+      host: { api: returning(SCOPE_ANSWERED), can: (resource) => resource !== 'conversation' },
+    })
 
     await screen.findByRole('region', { name: 'Entidade importante' })
+    expect(screen.queryByRole('button', { name: 'O que fazer primeiro?' })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Perguntar ao assistente' })).not.toBeInTheDocument()
     expect(screen.getByRole('link', { name: /Voltar à organização/ })).toBeInTheDocument()
   })
@@ -82,6 +103,25 @@ describe('ScopePage', () => {
       'Isto é uma sugestão. Pelas respostas dadas, a empresa não tem de se registar no CNCS. ' +
       'Se receber um Ato de Qualificação do CNCS, registe-o aqui.',
     )).toBeInTheDocument()
+  })
+
+  it('offers the essential practices to a company that is not covered, and only to it', async () => {
+    renderPage(returning(SCOPE_NOT_COVERED))
+
+    const offer = await screen.findByRole('link', { name: 'Ver as boas práticas essenciais' })
+    expect(offer).toHaveAttribute('href', expect.stringMatching(/\/assessment$/))
+    expect(screen.getByText(/A empresa não é obrigada a cumprir o regime NIS2, mas recomendamos/)).toBeInTheDocument()
+  })
+
+  it('does not offer them to a company the law covers, or to someone who cannot start an assessment', async () => {
+    const covered = renderPage(returning(SCOPE_ANSWERED))
+    await screen.findByRole('region', { name: 'Entidade importante' })
+    expect(screen.queryByRole('link', { name: 'Ver as boas práticas essenciais' })).not.toBeInTheDocument()
+    covered.unmount()
+
+    renderPage(returning(SCOPE_NOT_COVERED), false)
+    await screen.findByRole('region', { name: 'Não abrangida' })
+    expect(screen.queryByRole('link', { name: 'Ver as boas práticas essenciais' })).not.toBeInTheDocument()
   })
 
   it('shows "O que implica" on the laws that apply and none on the one that does not', async () => {

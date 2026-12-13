@@ -347,4 +347,54 @@ class TaskIntegrationTest {
         assertThrows<IllegalArgumentException> { asTenant { tasks.assign(TaskAssignment(QUESTION, "x".repeat(61), "q1", "Responder", ana)) } }
         assertThat(asTenant { tasks.tasks(QUESTION) }).isEmpty()
     }
+
+    private fun mineWith(query: String, subject: String = ana) =
+        mvc.get("$MINE?$query") { header("Authorization", "Bearer analyst.$subject.${tenant.value}") }
+
+    @Test
+    fun `my tasks without paging parameters stay a plain array`() {
+        assign("q1")
+        mine(ana).andExpect { status { isOk() }; jsonPath("$.length()") { value(1) }; jsonPath("$[0].reference") { value("q1") } }
+    }
+
+    @Test
+    fun `my tasks with page or pageSize come as a page in the same stable order, tenant isolated`() {
+        (1..5).forEach { assign("q$it", due = LocalDate.of(2026, 12, it)) }
+        assign("other", tenantId = TenantId(UUID.randomUUID()))
+        assign("bruno-task", assignee = bruno)
+
+        mineWith("page=0&pageSize=2").andExpect {
+            status { isOk() }
+            jsonPath("$.total") { value(5) }
+            jsonPath("$.page") { value(0) }
+            jsonPath("$.pageSize") { value(2) }
+            jsonPath("$.items.length()") { value(2) }
+            jsonPath("$.items[0].reference") { value("q1") }
+            jsonPath("$.items[1].reference") { value("q2") }
+        }
+        mineWith("page=2&pageSize=2").andExpect { jsonPath("$.items.length()") { value(1) }; jsonPath("$.items[0].reference") { value("q5") } }
+        // Only pageSize: first page. Only page: default size 20.
+        mineWith("pageSize=3").andExpect { jsonPath("$.items.length()") { value(3) }; jsonPath("$.page") { value(0) } }
+        mineWith("page=0").andExpect { jsonPath("$.pageSize") { value(20) }; jsonPath("$.items.length()") { value(5) } }
+    }
+
+    @Test
+    fun `my tasks past the last page are empty with the right total, and bad paging is a 400`() {
+        assign("q1")
+        mineWith("page=7&pageSize=10").andExpect {
+            status { isOk() }
+            jsonPath("$.items.length()") { value(0) }
+            jsonPath("$.total") { value(1) }
+        }
+        mineWith("page=-1").andExpect { status { isBadRequest() }; jsonPath("$.errors[0].field") { value("page") } }
+        mineWith("pageSize=0").andExpect { status { isBadRequest() }; jsonPath("$.errors[0].field") { value("pageSize") } }
+        mineWith("pageSize=101").andExpect { status { isBadRequest() } }
+        mineWith("pageSize=100").andExpect { status { isOk() } }
+    }
+
+    @Test
+    fun `paging does not open my tasks to a consultant`() {
+        mineWith("page=0&pageSize=5", ana).andExpect { status { isOk() } }
+        mvc.get("$MINE?page=0") { header("Authorization", "Bearer consultant.$ana.${tenant.value}") }.andExpect { status { isForbidden() } }
+    }
 }

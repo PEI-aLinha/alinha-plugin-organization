@@ -3,6 +3,7 @@ import { Link } from 'react-router'
 import { ArrowLeft, Scale } from 'lucide-react'
 import { ApiError, useApiQuery, useHost } from '@alinha/plugin-sdk'
 import { EmptyState, ErrorState, PageHeader, SkeletonRows, buttonClass } from '@alinha/ui'
+import { PageAi, type AiQuestion } from '../shared/PageAi'
 import { QualificationModal } from './QualificationModal'
 import { ScopeQuestions } from './ScopeQuestions'
 import { ScopeResult } from './ScopeResult'
@@ -10,6 +11,11 @@ import type { Scope } from './scopeForm'
 
 const TITLE = 'Âmbito regulatório'
 const SUBTITLE = 'Que leis de cibersegurança, dados pessoais e inteligência artificial se aplicam à empresa.'
+
+const AI_QUESTIONS: readonly [AiQuestion, ...AiQuestion[]] = [
+  { label: 'Explicar o âmbito com IA', question: 'Explica-me, em poucas frases e em linguagem simples, que leis de cibersegurança, dados pessoais e inteligência artificial se aplicam à minha organização e porquê.' },
+  { label: 'O que fazer primeiro?', question: 'Com base no âmbito regulatório da minha organização, o que devo tratar primeiro e porquê?' },
+]
 
 const isNotRegistered = (error: unknown) =>
   error instanceof ApiError && error.status === 404 && error.problem?.code === 'ORGANIZATION_NOT_REGISTERED'
@@ -80,6 +86,7 @@ export function ScopePage() {
   return (
     <>
       {header}
+      <PageAi questions={AI_QUESTIONS} />
       <ScopeResult scope={data} canEdit={canEdit} onEditAnswers={() => setEditing(true)}
         onRegisterQualification={() => setQualifying(true)} />
       {/* Keyed by version: after a conflict, the reloaded qualification starts the form again. */}

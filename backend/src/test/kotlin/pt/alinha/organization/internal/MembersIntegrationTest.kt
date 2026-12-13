@@ -376,4 +376,27 @@ class MembersIntegrationTest {
         mvc.delete("$INVITATIONS/$id") { header("Authorization", "Bearer responsible.${UUID.randomUUID()}.${UUID.randomUUID()}") }
             .andExpect { status { isNotFound() } }
     }
+
+    @Test
+    fun `members page through in the same order, and stay a plain array without parameters`() {
+        val analysts = (1..3).map { UUID.randomUUID().toString().also { id -> directory.add(id, TenantId(tenant), "analyst") } }
+        directory.add(UUID.randomUUID().toString(), TenantId(UUID.randomUUID()), "analyst")
+        val get = { query: String -> mvc.get("$MEMBERS$query") { header("Authorization", bearer("responsible", officer)) } }
+
+        val all = JsonPath.read<List<Map<String, Any>>>(get("").andReturn().response.contentAsString, "$")
+        assertThat(all).hasSize(1 + analysts.size)
+        val paged = (0..1).flatMap {
+            JsonPath.read<List<Map<String, Any>>>(get("?page=$it&pageSize=2").andReturn().response.contentAsString, "$.items")
+        }
+        assertThat(paged).isEqualTo(all)
+        get("?page=0&pageSize=2").andExpect { jsonPath("$.total") { value(4) } }
+        get("?page=5&pageSize=2").andExpect { jsonPath("$.items.length()") { value(0) }; jsonPath("$.total") { value(4) } }
+        get("?page=-1").andExpect { status { isBadRequest() } }
+        get("?pageSize=500").andExpect { status { isBadRequest() } }
+    }
+
+    @Test
+    fun `an analyst cannot read the members when paging either`() {
+        mvc.get("$MEMBERS?page=0&pageSize=5") { header("Authorization", bearer("analyst")) }.andExpect { status { isForbidden() } }
+    }
 }

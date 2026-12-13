@@ -49,6 +49,7 @@ import pt.alinha.organization.api.InvitationMailer
 import pt.alinha.organization.events.ConsultantAssigned
 import pt.alinha.organization.internal.persistence.OrganizationProfileRepository
 import pt.alinha.organization.internal.web.ConsultantsController
+import pt.alinha.organization.internal.web.AccessReviewController
 import pt.alinha.organization.internal.web.MembersController
 import pt.alinha.organization.internal.web.OrganizationController
 import pt.alinha.organization.internal.web.OrganizationProblems
@@ -229,8 +230,8 @@ class ConsultantAssignedCollector {
     TaskService::class, TaskController::class, GetRegulatoryScopeTool::class, ListMyTasksTool::class, OrganizationBriefing::class,
     GetTaskTool::class, ListTeamTasksTool::class, TaskAssistantActions::class,
     AsyncListenersConfig::class, ConsultantAssignmentListener::class,
-    TenantMembershipService::class, MembersService::class, MembersController::class,
-    ConsultantsService::class, ConsultantsController::class,
+    TenantMembershipService::class, MembersService::class, MembersController::class, AccessReviewService::class, AccessReviewController::class,
+    ConsultantsService::class, ConsultantsController::class, OrganizationProfileDescriberImpl::class,
 )
 class OrganizationTestApplication {
     @Bean

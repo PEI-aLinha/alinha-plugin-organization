@@ -2,25 +2,43 @@ import { useState } from 'react'
 import { Link } from 'react-router'
 import { ClipboardList, UserPlus, Users } from 'lucide-react'
 import { errorMessage, formatDate, useApiMutation, useApiQuery, useHost } from '@alinha/plugin-sdk'
-import { Avatar, Badge, Button, buttonClass, Card, DataTable, EmptyState, ErrorState, initialsOf, Modal, PageHeader, SkeletonRows, useToast, type ColumnDef } from '@alinha/ui'
+import { Avatar, Badge, Button, buttonClass, Card, DataTable, EmptyState, ErrorState, initialsOf, Modal, PageHeader, Pager, SkeletonRows, usePaneMode, useToast, type ColumnDef } from '@alinha/ui'
+import { PaneMore } from '../shared/PaneMore'
+import { PageAi, type AiQuestion } from '../shared/PageAi'
+import { useServerPage } from '../shared/paging'
+import { AccessReviewCard } from './AccessReviewCard'
 import { AssignedTasks } from './AssignedTasks'
 import { InviteModal } from './InviteModal'
 import { ROLE_LABEL, TEAM_KEY, type Invitation, type Member } from './types'
 
 type Confirm = { kind: 'remove'; member: Member } | { kind: 'cancel'; invitation: Invitation }
 
+const MEMBERS_PAGE_SIZE = 20
+
+const AI_QUESTIONS: readonly [AiQuestion, ...AiQuestion[]] = [
+  { label: 'Rever a equipa com IA', question: 'Olhando para a equipa da minha organização, há alguma situação que devo rever? Por exemplo convites por aceitar, acessos que já não fazem sentido ou pessoas sem tarefas.' },
+  { label: 'Quem faz o quê?', question: 'Explica-me, em poucas frases e em linguagem simples, quem está na minha equipa, que papel tem cada pessoa e que tarefas lhe estão atribuídas.' },
+]
+
 /** The Designated Officer's team page (organization#6, FR05, US12): members and pending invitations. */
 export function TeamPage() {
   const { can, user } = useHost()
   const manage = can('member', 'manage')
-  const members = useApiQuery<Member[]>([...TEAM_KEY, 'members'], '/organization/members')
+  // The table only shows members, so it reads one server page at a time (`?page=&pageSize=`). There is no search on
+  // this page, so nothing here filters a page client-side.
+  const { query: members, data: membersPage, page: membersPageIndex, setPage: setMembersPage } =
+    useServerPage<Member>([...TEAM_KEY, 'members'], '/organization/members', MEMBERS_PAGE_SIZE)
   const invitations = useApiQuery<Invitation[]>([...TEAM_KEY, 'invitations'], '/organization/invitations')
   const [inviting, setInviting] = useState<{ email?: string } | null>(null)
   const [confirm, setConfirm] = useState<Confirm | null>(null)
+  const inPane = usePaneMode()
 
   // Questions are handed out on the assessment's own pages (assessment#4); this only leads there. A link, so the two
   // plugins stay apart: without the assessment plugin nobody holds `assessment:delegate`.
-  const canAssign = can('assessment', 'delegate') && (members.data ?? []).some((m) => m.role === 'analyst')
+  // Only one page of members is loaded: with more than a page, an analyst may be on another one, so the link stays.
+  const pageMembers = membersPage?.items ?? []
+  const hasMorePages = (membersPage?.total ?? 0) > MEMBERS_PAGE_SIZE
+  const canAssign = can('assessment', 'delegate') && (hasMorePages || pageMembers.some((m) => m.role === 'analyst'))
   const header = (
     <PageHeader title="Equipa" subtitle="Quem trabalha consigo no aLinha."
       actions={(manage || canAssign) && (
@@ -37,24 +55,36 @@ export function TeamPage() {
       )} />
   )
 
-  if (members.isPending || invitations.isPending) {
-    return <>{header}<SkeletonRows rows={4} label="A carregar a equipa…" /></>
-  }
   if (members.isError || invitations.isError) {
     const failed = members.isError ? members : invitations
     return <>{header}<ErrorState error={failed.error} onRetry={() => void failed.refetch()} /></>
   }
+  if (!membersPage || invitations.isPending) {
+    return <>{header}<SkeletonRows rows={4} label="A carregar a equipa…" /></>
+  }
 
-  const analysts = members.data.filter((m) => m.role === 'analyst')
+  const noAnalysts = !hasMorePages && !pageMembers.some((m) => m.role === 'analyst')
   return (
     <>
       {header}
+      <PageAi questions={AI_QUESTIONS} />
+      <AccessReviewCard />
       <section aria-labelledby="team-members" className="flex flex-col gap-3">
         <h2 id="team-members" className="section-title">Membros</h2>
-        <DataTable data={members.data} columns={memberColumns(user?.id, manage, (member) => setConfirm({ kind: 'remove', member }))}
+        {inPane ? (
+          <ul role="list" aria-label="Membros da organização" className="divide-y divide-line-soft rounded-[14px] border border-line-soft bg-paper">
+            {membersPage.items.map((m) => (
+              <PaneMemberRow key={m.id} member={m} me={m.id === user?.id}
+                onRemove={manage && m.role === 'analyst' ? () => setConfirm({ kind: 'remove', member: m }) : undefined} />
+            ))}
+          </ul>
+        ) : (
+        <DataTable data={membersPage.items} columns={memberColumns(user?.id, manage, (member) => setConfirm({ kind: 'remove', member }))}
           getRowId={(m) => m.id} caption="Membros da organização"
           renderCard={(m) => <MemberCard member={m} me={m.id === user?.id} onRemove={manage && m.role === 'analyst' ? () => setConfirm({ kind: 'remove', member: m }) : undefined} />} />
-        {analysts.length === 0 && invitations.data.length === 0 && (
+        )}
+        <Pager page={membersPageIndex} pageSize={MEMBERS_PAGE_SIZE} total={membersPage.total} onPage={setMembersPage} className="rounded-lg border" />
+        {noAnalysts && invitations.data.length === 0 && (
           <EmptyState icon={<Users className="size-5" aria-hidden />} title="Ainda sem analistas" headingLevel={3}>
             Convide quem o ajuda com a cibersegurança, da sua equipa ou de fora. Cada analista vê só as tarefas que
             lhe atribuir.
@@ -65,6 +95,26 @@ export function TeamPage() {
       {invitations.data.length > 0 && (
         <section aria-labelledby="team-invitations" className="mt-8 flex flex-col gap-3">
           <h2 id="team-invitations" className="section-title">Convites pendentes</h2>
+          {inPane ? (
+            <ul role="list" aria-label="Convites pendentes" className="divide-y divide-line-soft rounded-[14px] border border-line-soft bg-paper">
+              {invitations.data.map((inv) => (
+                <li key={inv.id} className="flex items-start justify-between gap-2 px-3 py-2">
+                  <div className="flex min-w-0 flex-col">
+                    <span className="truncate text-[0.875rem] font-semibold text-ink">{inv.email}</span>
+                    <span className="text-[0.75rem] text-muted">{inv.expired ? 'Expirou' : `Válido até ${formatDate(inv.expiresAt)}`}</span>
+                  </div>
+                  {manage && (
+                    <PaneMore summary="…" label={`Opções do convite a ${inv.email}`} className="shrink-0">
+                      <Button variant="secondary" size="sm" onClick={() => setInviting({ email: inv.email })}
+                        aria-label={`Reenviar o convite a ${inv.email}`}>Reenviar</Button>
+                      <Button variant="ghost" size="sm" onClick={() => setConfirm({ kind: 'cancel', invitation: inv })}
+                        aria-label={`Cancelar o convite a ${inv.email}`}>Cancelar convite</Button>
+                    </PaneMore>
+                  )}
+                </li>
+              ))}
+            </ul>
+          ) : (
           <Card>
             <ul role="list" aria-label="Convites pendentes" className="flex flex-col divide-y divide-line-soft">
               {invitations.data.map((inv) => (
@@ -87,6 +137,7 @@ export function TeamPage() {
               ))}
             </ul>
           </Card>
+          )}
         </section>
       )}
 
@@ -134,6 +185,28 @@ function memberColumns(myId: string | undefined, manage: boolean, onRemove: (m: 
       ),
     },
   ]
+}
+
+/** A member beside the chat: one dense row, name · role on the first line, e-mail muted, «Remover» behind «…». */
+function PaneMemberRow({ member, me, onRemove }: { member: Member; me: boolean; onRemove?: () => void }) {
+  return (
+    <li className="flex items-center gap-2.5 px-3 py-2">
+      <Avatar initials={initialsOf(displayName(member))} size={28} />
+      <div className="flex min-w-0 flex-1 flex-col">
+        <span className="flex min-w-0 items-center gap-1.5 text-[0.875rem] font-semibold text-ink">
+          <span className="truncate">{displayName(member)}{me && <span className="font-normal text-ink-soft"> (você)</span>}</span>
+          <span aria-hidden className="text-muted">·</span>
+          <RoleBadge member={member} />
+        </span>
+        {member.name && member.email && <span className="truncate text-[0.75rem] text-muted">{member.email}</span>}
+      </div>
+      {onRemove && (
+        <PaneMore summary="…" label={`Opções de ${displayName(member)}`} className="shrink-0">
+          <Button variant="ghost" size="sm" onClick={onRemove} aria-label={`Remover ${displayName(member)}`}>Remover</Button>
+        </PaneMore>
+      )}
+    </li>
+  )
 }
 
 function MemberCard({ member, me, onRemove }: { member: Member; me: boolean; onRemove?: () => void }) {
