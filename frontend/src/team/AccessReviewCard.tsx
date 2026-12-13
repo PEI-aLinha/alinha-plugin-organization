@@ -1,6 +1,6 @@
 import { ShieldCheck } from 'lucide-react'
 import { errorMessage, formatDate, useApiMutation, useApiQuery, useHost } from '@alinha/plugin-sdk'
-import { Badge, Button, Card, useToast } from '@alinha/ui'
+import { Badge, Button, Card, usePaneMode, useToast } from '@alinha/ui'
 import { TEAM_KEY, type AccessReview } from './types'
 
 const PATH = '/organization/access-review'
@@ -24,9 +24,24 @@ export function AccessReviewCard() {
     onSuccess: () => toast.show('Revisão de acessos registada.', 'success'),
     onError: (error) => toast.show(errorMessage(error), 'error'),
   })
+  const inPane = usePaneMode()
   if (!review.data) return null
 
   const { lastReviewedAt, nextDueOn, due, members } = review.data
+  const canConfirm = due && can('member', 'manage')
+  // Beside the chat: one line, the state and the button; the dates stay in the full page.
+  if (inPane) {
+    return (
+      <div className="mb-3 flex items-center justify-between gap-2 rounded-[10px] border border-line-soft bg-paper px-3 py-2">
+        <p className="flex min-w-0 items-center gap-2 text-[0.875rem] font-semibold text-ink">
+          <ShieldCheck className="size-4 shrink-0 text-ink-soft" aria-hidden />
+          <span className="truncate">Revisão de acessos</span>
+          <Badge tone={due ? 'dark' : 'signal'}>{due ? 'Por fazer' : 'Em dia'}</Badge>
+        </p>
+        {canConfirm && <Button variant="secondary" size="sm" onClick={() => confirm.mutate()} loading={confirm.isPending}>Confirmar acessos</Button>}
+      </div>
+    )
+  }
   return (
     <Card className="mb-6 flex flex-wrap items-center justify-between gap-4">
       <div className="flex min-w-0 items-start gap-3">
@@ -47,7 +62,7 @@ export function AccessReviewCard() {
           {lastReviewedAt && due && <p className="text-[0.8125rem] text-ink-soft">A revisão está em atraso.</p>}
         </div>
       </div>
-      {due && can('member', 'manage') && (
+      {canConfirm && (
         <Button variant="secondary" onClick={() => confirm.mutate()} loading={confirm.isPending}>Confirmar acessos</Button>
       )}
     </Card>

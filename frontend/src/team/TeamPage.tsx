@@ -2,7 +2,8 @@ import { useState } from 'react'
 import { Link } from 'react-router'
 import { ClipboardList, UserPlus, Users } from 'lucide-react'
 import { errorMessage, formatDate, useApiMutation, useApiQuery, useHost } from '@alinha/plugin-sdk'
-import { Avatar, Badge, Button, buttonClass, Card, DataTable, EmptyState, ErrorState, initialsOf, Modal, PageHeader, Pager, SkeletonRows, useToast, type ColumnDef } from '@alinha/ui'
+import { Avatar, Badge, Button, buttonClass, Card, DataTable, EmptyState, ErrorState, initialsOf, Modal, PageHeader, Pager, SkeletonRows, usePaneMode, useToast, type ColumnDef } from '@alinha/ui'
+import { PaneMore } from '../shared/PaneMore'
 import { PageAi, type AiQuestion } from '../shared/PageAi'
 import { useServerPage } from '../shared/paging'
 import { AccessReviewCard } from './AccessReviewCard'
@@ -30,6 +31,7 @@ export function TeamPage() {
   const invitations = useApiQuery<Invitation[]>([...TEAM_KEY, 'invitations'], '/organization/invitations')
   const [inviting, setInviting] = useState<{ email?: string } | null>(null)
   const [confirm, setConfirm] = useState<Confirm | null>(null)
+  const inPane = usePaneMode()
 
   // Questions are handed out on the assessment's own pages (assessment#4); this only leads there. A link, so the two
   // plugins stay apart: without the assessment plugin nobody holds `assessment:delegate`.
@@ -69,9 +71,18 @@ export function TeamPage() {
       <AccessReviewCard />
       <section aria-labelledby="team-members" className="flex flex-col gap-3">
         <h2 id="team-members" className="section-title">Membros</h2>
+        {inPane ? (
+          <ul role="list" aria-label="Membros da organização" className="divide-y divide-line-soft rounded-[14px] border border-line-soft bg-paper">
+            {membersPage.items.map((m) => (
+              <PaneMemberRow key={m.id} member={m} me={m.id === user?.id}
+                onRemove={manage && m.role === 'analyst' ? () => setConfirm({ kind: 'remove', member: m }) : undefined} />
+            ))}
+          </ul>
+        ) : (
         <DataTable data={membersPage.items} columns={memberColumns(user?.id, manage, (member) => setConfirm({ kind: 'remove', member }))}
           getRowId={(m) => m.id} caption="Membros da organização"
           renderCard={(m) => <MemberCard member={m} me={m.id === user?.id} onRemove={manage && m.role === 'analyst' ? () => setConfirm({ kind: 'remove', member: m }) : undefined} />} />
+        )}
         <Pager page={membersPageIndex} pageSize={MEMBERS_PAGE_SIZE} total={membersPage.total} onPage={setMembersPage} className="rounded-lg border" />
         {noAnalysts && invitations.data.length === 0 && (
           <EmptyState icon={<Users className="size-5" aria-hidden />} title="Ainda sem analistas" headingLevel={3}>
@@ -84,6 +95,26 @@ export function TeamPage() {
       {invitations.data.length > 0 && (
         <section aria-labelledby="team-invitations" className="mt-8 flex flex-col gap-3">
           <h2 id="team-invitations" className="section-title">Convites pendentes</h2>
+          {inPane ? (
+            <ul role="list" aria-label="Convites pendentes" className="divide-y divide-line-soft rounded-[14px] border border-line-soft bg-paper">
+              {invitations.data.map((inv) => (
+                <li key={inv.id} className="flex items-start justify-between gap-2 px-3 py-2">
+                  <div className="flex min-w-0 flex-col">
+                    <span className="truncate text-[0.875rem] font-semibold text-ink">{inv.email}</span>
+                    <span className="text-[0.75rem] text-muted">{inv.expired ? 'Expirou' : `Válido até ${formatDate(inv.expiresAt)}`}</span>
+                  </div>
+                  {manage && (
+                    <PaneMore summary="…" label={`Opções do convite a ${inv.email}`} className="shrink-0">
+                      <Button variant="secondary" size="sm" onClick={() => setInviting({ email: inv.email })}
+                        aria-label={`Reenviar o convite a ${inv.email}`}>Reenviar</Button>
+                      <Button variant="ghost" size="sm" onClick={() => setConfirm({ kind: 'cancel', invitation: inv })}
+                        aria-label={`Cancelar o convite a ${inv.email}`}>Cancelar convite</Button>
+                    </PaneMore>
+                  )}
+                </li>
+              ))}
+            </ul>
+          ) : (
           <Card>
             <ul role="list" aria-label="Convites pendentes" className="flex flex-col divide-y divide-line-soft">
               {invitations.data.map((inv) => (
@@ -106,6 +137,7 @@ export function TeamPage() {
               ))}
             </ul>
           </Card>
+          )}
         </section>
       )}
 
@@ -153,6 +185,28 @@ function memberColumns(myId: string | undefined, manage: boolean, onRemove: (m: 
       ),
     },
   ]
+}
+
+/** A member beside the chat: one dense row, name · role on the first line, e-mail muted, «Remover» behind «…». */
+function PaneMemberRow({ member, me, onRemove }: { member: Member; me: boolean; onRemove?: () => void }) {
+  return (
+    <li className="flex items-center gap-2.5 px-3 py-2">
+      <Avatar initials={initialsOf(displayName(member))} size={28} />
+      <div className="flex min-w-0 flex-1 flex-col">
+        <span className="flex min-w-0 items-center gap-1.5 text-[0.875rem] font-semibold text-ink">
+          <span className="truncate">{displayName(member)}{me && <span className="font-normal text-ink-soft"> (você)</span>}</span>
+          <span aria-hidden className="text-muted">·</span>
+          <RoleBadge member={member} />
+        </span>
+        {member.name && member.email && <span className="truncate text-[0.75rem] text-muted">{member.email}</span>}
+      </div>
+      {onRemove && (
+        <PaneMore summary="…" label={`Opções de ${displayName(member)}`} className="shrink-0">
+          <Button variant="ghost" size="sm" onClick={onRemove} aria-label={`Remover ${displayName(member)}`}>Remover</Button>
+        </PaneMore>
+      )}
+    </li>
+  )
 }
 
 function MemberCard({ member, me, onRemove }: { member: Member; me: boolean; onRemove?: () => void }) {

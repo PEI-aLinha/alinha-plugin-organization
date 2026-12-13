@@ -3,7 +3,8 @@ import { ClipboardList } from 'lucide-react'
 import type { components } from '@alinha/api-client'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { errorMessage, formatDate, useApiMutation, useHost, useUserNames } from '@alinha/plugin-sdk'
-import { Badge, Button, DataTable, EmptyState, ErrorState, Field, Modal, Pager, SkeletonRows, TextInput, useToast, type ColumnDef } from '@alinha/ui'
+import { Badge, Button, DataTable, EmptyState, ErrorState, Field, Modal, Pager, SkeletonRows, TextInput, usePaneMode, useToast, type ColumnDef } from '@alinha/ui'
+import { PaneMore } from '../shared/PaneMore'
 import { useServerPage } from '../shared/paging'
 import { isOverdue } from '../tasks/TasksPage'
 
@@ -24,6 +25,7 @@ export function AssignedTasks() {
   const { query: tasks, data: tasksPage, page, setPage } = useServerPage<Task>([...TASKS_KEY, 'all'], '/organization/tasks', TASKS_PAGE_SIZE)
   const { nameOf } = useUserNames(tasksPage?.items.map((t) => t.assigneeId) ?? [])
   const [editing, setEditing] = useState<Editing | null>(null)
+  const inPane = usePaneMode()
   const toast = useToast()
   const { api } = useHost()
   const queryClient = useQueryClient()
@@ -67,6 +69,14 @@ export function AssignedTasks() {
   } else {
     body = (
       <>
+      {inPane ? (
+        <ul role="list" aria-label="Tarefas atribuídas" className="divide-y divide-line-soft rounded-[14px] border border-line-soft bg-paper">
+          {tasksPage.items.map((t) => (
+            <PaneTaskRow key={t.id} task={t} who={nameOf(t.assigneeId)}
+              onRemind={(x) => remind.mutate(x.id)} reminding={remind.isPending && remind.variables === t.id} onEdit={setEditing} />
+          ))}
+        </ul>
+      ) : (
       <DataTable data={tasksPage.items} columns={columns} getRowId={(t) => t.id} caption="Tarefas atribuídas"
         renderCard={(t) => (
           <div className="flex flex-col gap-2">
@@ -75,6 +85,7 @@ export function AssignedTasks() {
             <Actions task={t} onRemind={(x) => remind.mutate(x.id)} reminding={remind.isPending && remind.variables === t.id} onEdit={setEditing} />
           </div>
         )} />
+      )}
       <Pager page={page} pageSize={TASKS_PAGE_SIZE} total={tasksPage.total} onPage={setPage} className="rounded-lg border" />
       </>
     )
@@ -87,6 +98,35 @@ export function AssignedTasks() {
       {editing?.kind === 'due' && <DueDateModal task={editing.task} onClose={() => setEditing(null)} />}
       {editing?.kind === 'cancel' && <CancelModal task={editing.task} who={nameOf(editing.task.assigneeId)} onClose={() => setEditing(null)} />}
     </section>
+  )
+}
+
+/** A task beside the chat: title and status on the first line, «Nome · prazo» on the second, the actions behind «Ações». */
+function PaneTaskRow({ task, who, onRemind, reminding, onEdit }: {
+  task: Task
+  who: string
+  onRemind: (task: Task) => void
+  reminding: boolean
+  onEdit: (editing: Editing) => void
+}) {
+  const overdue = isOverdue(task)
+  const due = task.status === 'done' ? 'Concluída' : task.dueDate ? formatDate(task.dueDate) : 'Sem prazo'
+  return (
+    <li className="flex flex-col gap-0.5 px-3 py-2">
+      <div className="flex items-start justify-between gap-2">
+        <span className="min-w-0 text-[0.875rem] font-semibold text-ink">{task.title}</span>
+        {overdue && <Badge tone="dark">Em atraso</Badge>}
+        {task.status === 'done' && <Badge tone="signal">Concluída</Badge>}
+      </div>
+      <div className="flex items-center justify-between gap-2">
+        <span className="min-w-0 truncate text-[0.75rem] text-muted">{who} · {due}</span>
+        {task.status === 'open' && (
+          <PaneMore summary="Ações" className="text-right">
+            <Actions task={task} onRemind={onRemind} reminding={reminding} onEdit={onEdit} />
+          </PaneMore>
+        )}
+      </div>
+    </li>
   )
 }
 

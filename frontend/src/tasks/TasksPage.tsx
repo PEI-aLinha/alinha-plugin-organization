@@ -3,7 +3,8 @@ import { Link, useSearchParams } from 'react-router'
 import { ArrowRight, CheckCircle2 } from 'lucide-react'
 import type { components } from '@alinha/api-client'
 import { errorMessage, formatDate, useApiMutation, useApiQuery, useHost } from '@alinha/plugin-sdk'
-import { Badge, Button, Card, Segmented, EmptyState, ErrorState, PageHeader, Pager, SkeletonRows, buttonClass, usePaged, useToast } from '@alinha/ui'
+import { Badge, Button, Card, Segmented, EmptyState, ErrorState, PageHeader, Pager, SkeletonRows, buttonClass, usePaged, usePaneMode, useToast } from '@alinha/ui'
+import { PaneMore } from '../shared/PaneMore'
 import { ConsultantCard } from '../consultant/ConsultantCard'
 import { TasksCalendar } from './TasksCalendar'
 import { useCalendarItems } from './useCalendarItems'
@@ -51,6 +52,7 @@ export function TasksPage() {
   // The long list below stays light through its own client paging (TaskList).
   const tasks = useApiQuery<Task[]>(['organization', 'tasks', 'mine'], '/organization/tasks/mine')
   const today = todayInLisbon()
+  const inPane = usePaneMode()
   const dates = useCalendarItems(tasks.data ?? [], today, calendar)
 
   if (tasks.isPending) {
@@ -92,7 +94,7 @@ export function TasksPage() {
         </>
       )}
       {/* Analysts have no organization page: here they find who to call in an emergency (FR34). */}
-      <ConsultantCard className="mt-8 max-w-md" />
+      {!inPane && <ConsultantCard className="mt-8 max-w-md" />}
     </>
   )
 }
@@ -100,7 +102,7 @@ export function TasksPage() {
 /** List or calendar: the same work seen two ways. The choice is in the address (`?vista=calendario`), so it survives a reload. */
 function ViewSwitch({ calendar, onChange }: { calendar: boolean; onChange: (calendar: boolean) => void }) {
   return (
-    <div className="mt-6">
+    <div className="mt-6 max-w-full overflow-x-auto">
       <Segmented ariaLabel="Ver como" value={calendar ? 'calendar' : 'list'} onChange={(view) => onChange(view === 'calendar')}
         options={[{ value: 'list', label: 'Lista' }, { value: 'calendar', label: 'Calendário' }]} />
     </div>
@@ -112,10 +114,13 @@ const TASKS_PAGE_SIZE = 10
 function TaskList({ label, tasks }: { label: string; tasks: Task[] }) {
   const headingId = useId()
   const paged = usePaged(tasks, TASKS_PAGE_SIZE)
+  const inPane = usePaneMode()
+  // Beside the chat the open list needs no heading (the page is the list); only «Concluídas» is told apart.
+  const showHeading = !inPane || tasks[0]?.status === 'done'
   return (
-    <section aria-labelledby={headingId} className="mt-6">
-      <h2 id={headingId} className="section-title mb-3">{label}</h2>
-      <ul className="space-y-3">
+    <section aria-labelledby={headingId} className={inPane ? 'mt-4' : 'mt-6'}>
+      <h2 id={headingId} className={showHeading ? (inPane ? 'section-title mb-2 text-[0.9375rem]' : 'section-title mb-3') : 'sr-only'}>{label}</h2>
+      <ul className={inPane ? 'divide-y divide-line-soft rounded-[14px] border border-line-soft bg-paper' : 'space-y-3'}>
         {paged.shown.map((task) => <TaskItem key={task.id} task={task} />)}
       </ul>
       <Pager page={paged.page} pageSize={TASKS_PAGE_SIZE} total={paged.total} onPage={paged.setPage} className="mt-2 rounded-lg border" />
@@ -133,6 +138,8 @@ function TaskItem({ task }: { task: Task }) {
     onSuccess: () => toast.show('Tarefa concluída.', 'success'),
     onError: (error) => toast.show(errorMessage(error), 'error'),
   })
+  const inPane = usePaneMode()
+  if (inPane) return <PaneTaskItem task={task} overdue={overdue} complete={complete} />
   return (
     <li>
       <Card>
@@ -162,6 +169,43 @@ function TaskItem({ task }: { task: Task }) {
           </div>
         </div>
       </Card>
+    </li>
+  )
+}
+
+/**
+ * A task beside the chat: title and status on the first line, one meta line («tipo · prazo») on the second, the
+ * primary action as a small button and «Marcar como feita» folded behind «Mais».
+ */
+function PaneTaskItem({ task, overdue, complete }: {
+  task: Task
+  overdue: boolean
+  complete: { isPending: boolean; mutate: (variables: undefined) => void }
+}) {
+  const open = task.status === 'open'
+  const due = !open ? `Concluída a ${formatDate(task.completedAt)}` : task.dueDate ? `Prazo ${formatDate(task.dueDate)}` : 'Sem prazo'
+  return (
+    <li className="flex flex-col gap-1 px-3 py-2">
+      <div className="flex items-start justify-between gap-2">
+        <p className="min-w-0 break-words text-[0.875rem] font-semibold">{task.title}</p>
+        {overdue && <Badge tone="dark">Em atraso</Badge>}
+      </div>
+      <div className="flex items-center justify-between gap-2">
+        <p className="min-w-0 truncate text-[0.75rem] text-muted">{task.typeLabel} · {due}</p>
+        {open && (
+          <div className="flex shrink-0 items-center gap-1">
+            {task.link && (
+              <Link to={`../${task.link}`} className={buttonClass({ variant: 'secondary', size: 'sm' })}>
+                {actionLabel(task.type)}<ArrowRight className="size-3.5" aria-hidden />
+              </Link>
+            )}
+            <PaneMore summary="Mais" label={`Mais opções: ${task.title}`}>
+              <Button variant="ghost" size="sm" loading={complete.isPending} onClick={() => complete.mutate(undefined)}
+                aria-label={`Marcar como feita: ${task.title}`}>Marcar como feita</Button>
+            </PaneMore>
+          </div>
+        )}
+      </div>
     </li>
   )
 }
