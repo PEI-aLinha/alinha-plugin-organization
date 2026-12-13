@@ -13,14 +13,23 @@ const PENDING: Invitation = {
 
 type Call = { path: string; init?: RequestInit }
 
+/** What the backend answers for `?page=&pageSize=`: a page object, in the same order as the list. */
+function serverPage<T>(list: T[], path: string) {
+  const query = new URLSearchParams(path.split('?')[1])
+  const page = Number(query.get('page') ?? 0)
+  const pageSize = Number(query.get('pageSize') ?? 20)
+  return { items: list.slice(page * pageSize, (page + 1) * pageSize), page, pageSize, total: list.length }
+}
+
 function fakeApi(members: Member[], invitations: Invitation[], onWrite?: (call: Call) => unknown) {
   const calls: Call[] = []
   const api = vi.fn(async (path: string, init?: RequestInit) => {
     calls.push({ path, init })
     if (!init?.method) {
-      if (path === '/organization/tasks') return []
+      if (path.startsWith('/organization/tasks')) return { items: [], page: 0, pageSize: 20, total: 0 }
       if (path === '/organization/access-review') return { lastReviewedAt: null, nextDueOn: null, due: true, members: null }
-      return path.endsWith('/members') ? members : invitations
+      if (path.startsWith('/organization/members')) return serverPage(members, path)
+      return invitations
     }
     return onWrite?.({ path, init })
   }) as unknown as PluginHost['api']
@@ -31,6 +40,30 @@ const renderPage = (api: PluginHost['api'], can: PluginHost['can'] = () => true)
   renderWithHost(<TeamPage />, { host: { api, can, user: { id: OFFICER.id, name: OFFICER.name!, roles: ['responsible'] } }, toasts: true })
 
 describe('TeamPage', () => {
+  it('reads the members one server page at a time and pages with the arrows', async () => {
+    const many: Member[] = Array.from({ length: 45 }, (_, i) => ({ id: `u-${i}`, name: `Pessoa ${String(i).padStart(2, '0')}`, email: `p${i}@x.pt`, role: 'analyst' as const }))
+    const { api, calls } = fakeApi(many, [])
+    renderPage(api)
+
+    const table = await screen.findByRole('table', { name: /Membros da organização/ })
+    expect(within(table).getAllByRole('row')).toHaveLength(21)
+    expect(calls.some((c) => c.path === '/organization/members?page=0&pageSize=20')).toBe(true)
+    expect(screen.getByText('1–20 de 45')).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Página seguinte' }))
+    expect(await screen.findByText('21–40 de 45')).toBeInTheDocument()
+    expect(calls.some((c) => c.path === '/organization/members?page=1&pageSize=20')).toBe(true)
+    expect(within(screen.getByRole('table', { name: /Membros da organização/ })).getByText('Pessoa 20')).toBeInTheDocument()
+  })
+
+  it('does not say there are no analysts while members are on other pages', async () => {
+    const officers: Member[] = Array.from({ length: 25 }, (_, i) => ({ id: `r-${i}`, name: `Resp ${i}`, email: `r${i}@x.pt`, role: 'responsible' as const }))
+    renderPage(fakeApi(officers, []).api)
+
+    await screen.findByRole('table', { name: /Membros da organização/ })
+    expect(screen.queryByText('Ainda sem analistas')).not.toBeInTheDocument()
+  })
+
   it('shows the members as a table with initials, role and status, and marks the person signed in (organization#42)', async () => {
     renderPage(fakeApi([OFFICER, ANALYST], []).api)
 

@@ -2,7 +2,8 @@ import { useState } from 'react'
 import { Link } from 'react-router'
 import { ClipboardList, UserPlus, Users } from 'lucide-react'
 import { errorMessage, formatDate, useApiMutation, useApiQuery, useHost } from '@alinha/plugin-sdk'
-import { Avatar, Badge, Button, buttonClass, Card, DataTable, EmptyState, ErrorState, initialsOf, Modal, PageHeader, SkeletonRows, useToast, type ColumnDef } from '@alinha/ui'
+import { Avatar, Badge, Button, buttonClass, Card, DataTable, EmptyState, ErrorState, initialsOf, Modal, PageHeader, Pager, SkeletonRows, useToast, type ColumnDef } from '@alinha/ui'
+import { useServerPage } from '../shared/paging'
 import { AccessReviewCard } from './AccessReviewCard'
 import { AssignedTasks } from './AssignedTasks'
 import { InviteModal } from './InviteModal'
@@ -10,18 +11,26 @@ import { ROLE_LABEL, TEAM_KEY, type Invitation, type Member } from './types'
 
 type Confirm = { kind: 'remove'; member: Member } | { kind: 'cancel'; invitation: Invitation }
 
+const MEMBERS_PAGE_SIZE = 20
+
 /** The Designated Officer's team page (organization#6, FR05, US12): members and pending invitations. */
 export function TeamPage() {
   const { can, user } = useHost()
   const manage = can('member', 'manage')
-  const members = useApiQuery<Member[]>([...TEAM_KEY, 'members'], '/organization/members')
+  // The table only shows members, so it reads one server page at a time (`?page=&pageSize=`). There is no search on
+  // this page, so nothing here filters a page client-side.
+  const { query: members, data: membersPage, page: membersPageIndex, setPage: setMembersPage } =
+    useServerPage<Member>([...TEAM_KEY, 'members'], '/organization/members', MEMBERS_PAGE_SIZE)
   const invitations = useApiQuery<Invitation[]>([...TEAM_KEY, 'invitations'], '/organization/invitations')
   const [inviting, setInviting] = useState<{ email?: string } | null>(null)
   const [confirm, setConfirm] = useState<Confirm | null>(null)
 
   // Questions are handed out on the assessment's own pages (assessment#4); this only leads there. A link, so the two
   // plugins stay apart: without the assessment plugin nobody holds `assessment:delegate`.
-  const canAssign = can('assessment', 'delegate') && (members.data ?? []).some((m) => m.role === 'analyst')
+  // Only one page of members is loaded: with more than a page, an analyst may be on another one, so the link stays.
+  const pageMembers = membersPage?.items ?? []
+  const hasMorePages = (membersPage?.total ?? 0) > MEMBERS_PAGE_SIZE
+  const canAssign = can('assessment', 'delegate') && (hasMorePages || pageMembers.some((m) => m.role === 'analyst'))
   const header = (
     <PageHeader title="Equipa" subtitle="Quem trabalha consigo no aLinha."
       actions={(manage || canAssign) && (
@@ -38,25 +47,26 @@ export function TeamPage() {
       )} />
   )
 
-  if (members.isPending || invitations.isPending) {
-    return <>{header}<SkeletonRows rows={4} label="A carregar a equipa…" /></>
-  }
   if (members.isError || invitations.isError) {
     const failed = members.isError ? members : invitations
     return <>{header}<ErrorState error={failed.error} onRetry={() => void failed.refetch()} /></>
   }
+  if (!membersPage || invitations.isPending) {
+    return <>{header}<SkeletonRows rows={4} label="A carregar a equipa…" /></>
+  }
 
-  const analysts = members.data.filter((m) => m.role === 'analyst')
+  const noAnalysts = !hasMorePages && !pageMembers.some((m) => m.role === 'analyst')
   return (
     <>
       {header}
       <AccessReviewCard />
       <section aria-labelledby="team-members" className="flex flex-col gap-3">
         <h2 id="team-members" className="section-title">Membros</h2>
-        <DataTable data={members.data} columns={memberColumns(user?.id, manage, (member) => setConfirm({ kind: 'remove', member }))}
-          getRowId={(m) => m.id} caption="Membros da organização" pageSize={20}
+        <DataTable data={membersPage.items} columns={memberColumns(user?.id, manage, (member) => setConfirm({ kind: 'remove', member }))}
+          getRowId={(m) => m.id} caption="Membros da organização"
           renderCard={(m) => <MemberCard member={m} me={m.id === user?.id} onRemove={manage && m.role === 'analyst' ? () => setConfirm({ kind: 'remove', member: m }) : undefined} />} />
-        {analysts.length === 0 && invitations.data.length === 0 && (
+        <Pager page={membersPageIndex} pageSize={MEMBERS_PAGE_SIZE} total={membersPage.total} onPage={setMembersPage} className="rounded-lg border" />
+        {noAnalysts && invitations.data.length === 0 && (
           <EmptyState icon={<Users className="size-5" aria-hidden />} title="Ainda sem analistas" headingLevel={3}>
             Convide quem o ajuda com a cibersegurança, da sua equipa ou de fora. Cada analista vê só as tarefas que
             lhe atribuir.

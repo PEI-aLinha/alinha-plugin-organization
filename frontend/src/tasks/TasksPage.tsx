@@ -47,6 +47,8 @@ export function TasksPage() {
   }, { replace: true })
   // Greets the person, as in the prototype; without a session the page keeps its name.
   const title = user?.name ? `Olá, ${user.name.trim().split(/\s+/)[0]}` : TITLE
+  // The whole list on purpose (no `?page=`): the day card, the counts and the calendar need every task, not one page.
+  // The long list below stays light through its own client paging (TaskList).
   const tasks = useApiQuery<Task[]>(['organization', 'tasks', 'mine'], '/organization/tasks/mine')
   const today = todayInLisbon()
   const dates = useCalendarItems(tasks.data ?? [], today, calendar)
