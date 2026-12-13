@@ -215,4 +215,34 @@ describe('TeamPage', () => {
     expect(screen.queryByRole('button', { name: /Remover/ })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /Cancelar o convite/ })).not.toBeInTheDocument()
   })
+
+  describe('AI questions', () => {
+    const REPLY = { id: 'c1', messages: [{ role: 'assistant', text: 'Reveja o convite por aceitar.', sources: [], organizationSources: [], notAnswered: false, heldForReview: false, createdAt: '2026-12-14T10:00:00Z' }] }
+    const withAssistant = () => {
+      const { api: base } = fakeApi([OFFICER, ANALYST], [PENDING])
+      return vi.fn(async (path: string, init?: RequestInit) => {
+        if (path === '/assistant/conversations' && init?.method === 'POST') return { id: 'c1', messages: [] }
+        if (path === '/assistant/conversations/c1/messages') return REPLY
+        return base(path, init)
+      }) as unknown as PluginHost['api'] & ReturnType<typeof vi.fn>
+    }
+
+    it('sends the question clicked to the assistant', async () => {
+      const api = withAssistant()
+      renderPage(api)
+
+      fireEvent.click(await screen.findByRole('button', { name: 'Rever a equipa com IA' }))
+
+      expect(await screen.findByText('Reveja o convite por aceitar.')).toBeInTheDocument()
+      const [, init] = api.mock.calls.find(([path]) => path === '/assistant/conversations/c1/messages')!
+      expect(JSON.parse((init as RequestInit).body as string).text).toMatch(/convites por aceitar/)
+    })
+
+    it('does not offer it to someone who may not use the assistant', async () => {
+      renderPage(withAssistant(), (resource) => resource !== 'conversation')
+
+      await screen.findByRole('table', { name: /Membros da organização/ })
+      expect(screen.queryByRole('button', { name: 'Rever a equipa com IA' })).not.toBeInTheDocument()
+    })
+  })
 })

@@ -3,6 +3,7 @@ import { Link } from 'react-router'
 import { ClipboardList, UserPlus, Users } from 'lucide-react'
 import { errorMessage, formatDate, useApiMutation, useApiQuery, useHost } from '@alinha/plugin-sdk'
 import { Avatar, Badge, Button, buttonClass, Card, DataTable, EmptyState, ErrorState, initialsOf, Modal, PageHeader, Pager, SkeletonRows, useToast, type ColumnDef } from '@alinha/ui'
+import { PageAi, type AiQuestion } from '../shared/PageAi'
 import { useServerPage } from '../shared/paging'
 import { AccessReviewCard } from './AccessReviewCard'
 import { AssignedTasks } from './AssignedTasks'
@@ -12,6 +13,11 @@ import { ROLE_LABEL, TEAM_KEY, type Invitation, type Member } from './types'
 type Confirm = { kind: 'remove'; member: Member } | { kind: 'cancel'; invitation: Invitation }
 
 const MEMBERS_PAGE_SIZE = 20
+
+const AI_QUESTIONS: readonly [AiQuestion, ...AiQuestion[]] = [
+  { label: 'Rever a equipa com IA', question: 'Olhando para a equipa da minha organização, há alguma situação que devo rever? Por exemplo convites por aceitar, acessos que já não fazem sentido ou pessoas sem tarefas.' },
+  { label: 'Quem faz o quê?', question: 'Explica-me, em poucas frases e em linguagem simples, quem está na minha equipa, que papel tem cada pessoa e que tarefas lhe estão atribuídas.' },
+]
 
 /** The Designated Officer's team page (organization#6, FR05, US12): members and pending invitations. */
 export function TeamPage() {
@@ -59,6 +65,7 @@ export function TeamPage() {
   return (
     <>
       {header}
+      <PageAi questions={AI_QUESTIONS} />
       <AccessReviewCard />
       <section aria-labelledby="team-members" className="flex flex-col gap-3">
         <h2 id="team-members" className="section-title">Membros</h2>
