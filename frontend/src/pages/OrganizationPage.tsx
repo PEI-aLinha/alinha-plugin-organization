@@ -7,11 +7,17 @@ import { Card, EmptyState, ErrorState, PageHeader, SkeletonRows, buttonClass } f
 import { sectorLabel } from '../registration/sectors'
 import { ConsultantCard } from '../consultant/ConsultantCard'
 import { groupDigits } from '../format'
+import { PageAi, type AiQuestion } from '../shared/PageAi'
 import { DomainEditor } from './DomainEditor'
 
 type OrganizationProfile = NonNullable<ApiResponse<'/api/organization/profile'>>
 
 const TITLE = 'Organização'
+
+const AI_QUESTIONS: readonly [AiQuestion, ...AiQuestion[]] = [
+  { label: 'Os dados estão completos?', question: 'Olhando para os dados registados da minha organização (setor, dimensão, serviços e contactos), há algo que pareça em falta ou que valha a pena confirmar?' },
+  { label: 'Porque importam estes dados?', question: 'Explica-me, em linguagem simples, como o setor e a dimensão da minha organização influenciam as leis de cibersegurança que se aplicam.' },
+]
 
 /** The backend's 404 for an organization that has not registered its profile yet; any other 404 is a fault. */
 const isNotRegistered = (error: unknown) =>
@@ -52,6 +58,7 @@ export function OrganizationPage() {
           <Scale className="size-4" aria-hidden />Ver o âmbito regulatório
         </Link>
       )} />
+      <PageAi questions={AI_QUESTIONS} />
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
         <ProfileCard profile={profile.data} />
         <ConsultantCard className="self-start" />

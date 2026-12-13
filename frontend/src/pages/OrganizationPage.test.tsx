@@ -157,3 +157,31 @@ describe('OrganizationPage', () => {
     expect(screen.queryByRole('button', { name: /domínio/ })).not.toBeInTheDocument()
   })
 })
+
+describe('OrganizationPage AI questions', () => {
+  const reply = { id: 'c1', messages: [{ role: 'assistant', text: 'Resposta da IA.', sources: [], organizationSources: [], notAnswered: false, heldForReview: false, createdAt: '2026-12-14T10:00:00Z' }] }
+  const withAssistant = () => vi.fn(async (path: string, init?: RequestInit) => {
+    if (path === '/assistant/conversations' && init?.method === 'POST') return { id: 'c1', messages: [] }
+    if (path === '/assistant/conversations/c1/messages') return reply
+    if (path === '/organization/consultants') return []
+    return PROFILE
+  }) as unknown as PluginHost['api'] & ReturnType<typeof vi.fn>
+
+  it('sends the question clicked to the assistant', async () => {
+    const api = withAssistant()
+    renderWithHost(<OrganizationPage />, { toasts: true, host: { api } })
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Os dados estão completos?' }))
+
+    expect(await screen.findByText('Resposta da IA.')).toBeInTheDocument()
+    const [, init] = api.mock.calls.find(([path]) => path === '/assistant/conversations/c1/messages')!
+    expect(JSON.parse((init as RequestInit).body as string).text).toMatch(/dados registados/)
+  })
+
+  it('does not offer it to someone who may not use the assistant', async () => {
+    renderWithHost(<OrganizationPage />, { toasts: true, host: { api: withAssistant(), can: (resource) => resource !== 'conversation' } })
+
+    await screen.findByText('Componentes Águeda, Lda.')
+    expect(screen.queryByRole('button', { name: 'Os dados estão completos?' })).toBeNull()
+  })
+})
