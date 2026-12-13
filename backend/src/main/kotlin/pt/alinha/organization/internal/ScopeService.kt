@@ -15,7 +15,10 @@ import pt.alinha.organization.internal.domain.ApplicabilityAnswersInput
 import pt.alinha.organization.internal.domain.ApplicabilityAnswersValidator
 import pt.alinha.organization.internal.domain.CncsQualificationInput
 import pt.alinha.organization.internal.domain.CncsQualificationValidator
+import pt.alinha.organization.internal.domain.FieldError
 import pt.alinha.organization.internal.domain.QualificationValidation
+import pt.alinha.organization.internal.domain.ScopeQuestion
+import pt.alinha.organization.internal.domain.toAnswersInput
 import pt.alinha.organization.internal.domain.suggestedEntityTypes
 import pt.alinha.organization.internal.persistence.ApplicabilityAnswersEntity
 import pt.alinha.organization.internal.persistence.ApplicabilityAnswersRepository
@@ -101,6 +104,28 @@ class ScopeService(
             ),
         )
         return view(profile, saved, qualifications.findFirstBy())
+    }
+
+    /**
+     * Answers one scope question and keeps every other answer (organization#4, assistant): the server reads the current
+     * answers and their version, so the caller sends neither. There must be answers already: the first save needs all
+     * of them, which only the page's form collects. Audited as [saveAnswers] does.
+     */
+    @Transactional
+    fun answerQuestion(question: String?, answer: String?): ScopeView {
+        profiles.findFirstBy() ?: throw OrganizationNotRegisteredException()
+        val asked = ScopeQuestion.of(question)
+        val value = ScopeQuestion.answer(answer)
+        val errors = listOfNotNull(
+            FieldError("question", "Escolha uma das perguntas de âmbito.").takeIf { asked == null },
+            FieldError("answer", "Responda sim ou não.").takeIf { value == null },
+        )
+        if (errors.isNotEmpty()) throw InvalidOrganizationException(errors)
+        val entity = answers.findFirstBy() ?: throw InvalidOrganizationException(
+            listOf(FieldError("body", "Responda primeiro às perguntas de âmbito na página do âmbito regulatório.")),
+        )
+        val input = checkNotNull(asked).applyTo(entity.toAnswers().toAnswersInput(), checkNotNull(value))
+        return saveAnswers(input, entity.version)
     }
 
     /**

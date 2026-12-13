@@ -54,7 +54,7 @@ class TaskAssistantTest {
     @Autowired private lateinit var mvc: MockMvc
     @Autowired private lateinit var tenants: TenantContext
     @Autowired private lateinit var tools: List<AssistantTool>
-    @Autowired private lateinit var provider: AssistantActionProvider
+    @Autowired private lateinit var providers: List<AssistantActionProvider>
     @Autowired private lateinit var taskApi: TaskApi
     @Autowired private lateinit var tx: TransactionTemplate
 
@@ -83,7 +83,7 @@ class TaskAssistantTest {
         return tenants.runAs(requestTenant) { tx.execute { tools.single { it.spec.name == name }.call(caller, args) } }
     }
 
-    private fun actions(granted: Set<String>) = AssistantActions(listOf(provider), permissions(granted))
+    private fun actions(granted: Set<String>) = AssistantActions(providers, permissions(granted))
 
     private fun token(role: String, subject: String) = "Bearer $role.$subject.${tenant.value}"
 

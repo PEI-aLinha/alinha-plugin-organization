@@ -46,6 +46,21 @@ data class OrganizationProfileInput(
     val domain: String? = null,
 )
 
+/**
+ * `PATCH /profile`: the simple descriptive fields only, each optional; one left out keeps its stored value. Never the
+ * NIF, contacts, address or domain (personal or identifying: the page's form).
+ */
+data class OrganizationProfilePatch(
+    val sector: String? = null,
+    val subsector: String? = null,
+    val services: String? = null,
+    val employees: Long? = null,
+    val turnover: Long? = null,
+    val cae: String? = null,
+) {
+    fun isEmpty() = listOf(sector, subsector, services, employees, turnover, cae).all { it == null }
+}
+
 data class AddressInput(val street: String? = null, val postalCode: String? = null, val city: String? = null)
 data class ContactsInput(val phone: String? = null, val email: String? = null)
 data class PermanentContactInput(val name: String? = null, val phone: String? = null)

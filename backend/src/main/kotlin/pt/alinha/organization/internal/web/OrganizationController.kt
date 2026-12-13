@@ -2,6 +2,7 @@ package pt.alinha.organization.internal.web
 
 import org.springframework.http.HttpStatus
 import org.springframework.web.bind.annotation.GetMapping
+import org.springframework.web.bind.annotation.PatchMapping
 import org.springframework.web.bind.annotation.PostMapping
 import org.springframework.web.bind.annotation.PutMapping
 import org.springframework.web.bind.annotation.RequestBody
@@ -16,6 +17,7 @@ import pt.alinha.organization.internal.OrganizationService
 import pt.alinha.organization.internal.domain.AddressInput
 import pt.alinha.organization.internal.domain.ContactsInput
 import pt.alinha.organization.internal.domain.OrganizationProfileInput
+import pt.alinha.organization.internal.domain.OrganizationProfilePatch
 import pt.alinha.organization.internal.domain.PermanentContactInput
 import java.util.UUID
 
@@ -73,4 +75,12 @@ class OrganizationController(private val organizations: OrganizationService) {
     @PutMapping("/profile")
     fun update(@RequestBody body: OrganizationProfileUpdate): OrganizationProfileView =
         organizations.update(body.toInput(), body.version)
+
+    /**
+     * Changes only the simple descriptive fields the body carries (sector, subsector, services, employees, turnover,
+     * CAE) and keeps the rest; needs no `version` (the server reads the current one). For the assistant's card.
+     */
+    @RequiresPermission("organization", "edit")
+    @PatchMapping("/profile")
+    fun patch(@RequestBody body: OrganizationProfilePatch): OrganizationProfileView = organizations.patch(body)
 }
